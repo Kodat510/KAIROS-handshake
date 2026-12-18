@@ -8,6 +8,6 @@ import com.kairos.handshake.R
 fun ListenScreen(onStop: () -> Unit) {
     ScreenScaffold(title = stringResource(R.string.screen_listen)) {
         PlaceholderNote()
-        PrimaryAction(stringResource(R.string.action_stop), onStop)
+        PrimaryAction(stringResource(R.string.action_stop), onClick = onStop)
     }
 }

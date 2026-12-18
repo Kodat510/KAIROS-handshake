@@ -8,7 +8,7 @@ import com.kairos.handshake.R
 fun EnrollScreen(onContinue: () -> Unit, onBack: () -> Unit) {
     ScreenScaffold(title = stringResource(R.string.screen_enroll)) {
         PlaceholderNote()
-        PrimaryAction(stringResource(R.string.action_continue), onContinue)
+        PrimaryAction(stringResource(R.string.action_continue), onClick = onContinue)
         SecondaryAction(stringResource(R.string.action_back), onBack)
     }
 }

@@ -51,8 +51,8 @@ internal fun PlaceholderNote() {
 }
 
 @Composable
-internal fun PrimaryAction(label: String, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text(label) }
+internal fun PrimaryAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) { Text(label) }
 }
 
 @Composable

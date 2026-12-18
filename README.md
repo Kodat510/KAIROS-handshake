@@ -58,7 +58,7 @@ flowchart LR
 | Phone to phone | Google Nearby Connections, `P2P_CLUSTER` |
 | Messages | kotlinx-serialization JSON; signatures over explicitly built canonical bytes |
 | Keys | Android Keystore EC P-256, `SHA256withECDSA`, StrongBox when available |
-| QR | ZXing (draw), ML Kit barcode scanning bundled + CameraX (scan) |
+| QR | ZXing (draw and decode) with CameraX |
 | Voice | sherpa-onnx: Silero VAD, WeSpeaker speaker embeddings, NeMo Parakeet English ASR, IndicConformer Hindi ASR |
 | Extraction | FunctionGemma 270M on LiteRT-LM, one `create_deal` tool |
 | Storage | Room |
@@ -112,7 +112,6 @@ Release builds (`./gradlew assembleRelease`) bundle the `models/` folder into th
 | [Jetpack Compose, AndroidX, Room, CameraX](https://developer.android.com/jetpack) | Apache-2.0 |
 | [Kotlin, kotlinx.coroutines, kotlinx.serialization](https://github.com/JetBrains/kotlin) | Apache-2.0 |
 | [Google Nearby Connections](https://developers.google.com/nearby/connections/overview) | Google APIs Terms of Service |
-| [ML Kit barcode scanning and image labeling](https://developers.google.com/ml-kit) | ML Kit Terms of Service |
 | [ZXing](https://github.com/zxing/zxing) | Apache-2.0 |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache-2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT |
