@@ -54,7 +54,7 @@ Use the latest stable versions. Check official docs before adding a dependency. 
 | Async | Kotlin coroutines and Flow |
 | Phone to phone | Google Nearby Connections (`play-services-nearby`), `Strategy.P2P_CLUSTER` (a table of up to 5 phones, full mesh) |
 | Messages and QR payload | kotlinx-serialization JSON (`org.jetbrains.kotlin.plugin.serialization` + `kotlinx-serialization-json`). Canonical bytes for signing are NOT serializer output: they are built explicitly (section 7) |
-| QR | ZXing core to draw the QR; ML Kit barcode scanning, bundled model, with CameraX preview |
+| QR | ZXing core to draw and to decode the QR, with CameraX preview and ImageAnalysis frames. Not ML Kit barcode: it pulls `transport-backend-cct` (Google usage telemetry), which merges the INTERNET permission |
 | Audio capture | `AudioRecord`, 16 kHz mono PCM 16-bit, `VOICE_RECOGNITION` source |
 | Voice activity | Silero VAD through sherpa-onnx |
 | Speech to text | sherpa-onnx offline ASR, AAR v2.0.4 from the GitHub release (no Maven artifact exists), `abiFilters` arm64-v8a only. English: `sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8` (NeMo CTC), compared in M2 against `sherpa-onnx-moonshine-base-en-quantized-2026-02-27`. Hindi: IndicConformer `hi/model.int8.onnx` + shared root `tokens.txt` (huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx; repo tagged Apache-2.0, underlying AI4Bharat model MIT, credit both) |
@@ -63,7 +63,7 @@ Use the latest stable versions. Check official docs before adding a dependency. 
 | Promise filter | Kotlin rules (section 7) |
 | Field extraction | FunctionGemma 270M in LiteRT-LM format (`model.litertlm`, 297 MB, huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM: a third-party conversion of google/functiongemma-270m-it, Gemma licence; Google publishes no official LiteRT-LM build) through `com.google.ai.edge.litertlm:litertlm-android`, one tool `create_deal`. Fallback: rules only |
 | Dates | Own small Kotlin parser (section 7) |
-| Photo | CameraX ImageCapture plus ML Kit image labeling, bundled model |
+| Photo | CameraX ImageCapture plus ML Kit image labeling, bundled model. Open issue for M6: ML Kit's common module merges INTERNET through its telemetry transport; decide before M6 (exclude the transport if labeling still works, or another on-device labeler) |
 | Haptics | `VibrationEffect.Composition`, checked with `Vibrator.areAllPrimitivesSupported`, waveform fallback |
 | Keys and signing | Android Keystore EC P-256, `SHA256withECDSA`, StrongBox when available |
 | Storage | Room. Database key wrapped by a Keystore key (SQLCipher if it is quick, else plain Room for Round 2 and note it) |
@@ -103,9 +103,9 @@ Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi ASR 198 MB,
 app/src/main/java/com/kairos/handshake/
   AppContainer.kt          singletons: db, keys, link, pipeline, haptics
   MainActivity.kt
-  ui/                      screens: Onboarding, Enroll, Pair, Home, Listen, DealCard, Settings, Debug
+  ui/                      screens: Onboarding, Enroll, Table (start or join), Home, Listen, DealCard, Settings, Debug
   identity/                device id, display name, Keystore key pair, public key export, Crypto (verify, HMAC)
-  pair/                    TableInvite (QR payload), QR encode (ZXing) and scan (CameraX + ML Kit)
+  pair/                    TableInvite (QR payload), QR encode and decode (ZXing) with CameraX, link permissions
   link/                    Messages + MessageCodec, Router (broadcast vs point to point), Transport, NearbyTransport, TableSession (join, roster, member auth)
   audio/                   AudioCapture, Vad, SpeakerCheck, Asr (sherpa and android impls)
   extract/                 PromiseRules, DateParser, LlmExtractor, Extractor (rules first, then LLM)

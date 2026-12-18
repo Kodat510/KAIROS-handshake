@@ -41,9 +41,10 @@ Why Kotlin 2.5.0 and not the 2.2.10 that AGP 9.5 bundles: LiteRT-LM 0.17 and new
 |---|---|---|
 | kotlinx-serialization (messages, QR payload) | `org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0` | https://github.com/Kotlin/kotlinx.serialization/releases |
 | Nearby Connections (`Strategy.P2P_CLUSTER`) | `com.google.android.gms:play-services-nearby:19.5.1` | https://developers.google.com/nearby/connections/android/get-started (version from Google Maven `maven-metadata.xml`) |
-| ZXing core (draw QR) | `com.google.zxing:core:3.5.4` | https://github.com/zxing/zxing/releases |
-| ML Kit barcode, **bundled** | `com.google.mlkit:barcode-scanning:17.3.0` (adds about 2.4 MB; no model download) | https://developers.google.com/ml-kit/vision/barcode-scanning/android |
-| CameraX | `androidx.camera:camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`, `camera-compose`, all `1.7.0` | https://developer.android.com/jetpack/androidx/releases/camera |
+| ZXing core (draw and decode QR) | `com.google.zxing:core:3.5.4` | https://github.com/zxing/zxing/releases |
+| CameraX | `androidx.camera:camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`, all `1.7.0` | https://developer.android.com/jetpack/androidx/releases/camera |
+
+Not used: ML Kit barcode scanning (`com.google.mlkit:barcode-scanning:17.3.0`). Its dependency `com.google.android.datatransport:transport-backend-cct:2.3.3` (usage telemetry) merges `android.permission.INTERNET`, found by `scripts/check_no_internet.sh`. ZXing decodes the QR instead.
 
 The Nearby manifest permissions are listed in the official get-started page and copied into `AndroidManifest.xml`. With targetSdk 37 the list includes `ACCESS_LOCAL_NETWORK` (API 37+). It also includes location permissions limited to API 32 and below, because Nearby needs them on Android 11 and 12.
 
@@ -76,7 +77,7 @@ API: `Engine(EngineConfig(modelPath, backend = Backend.CPU()))`, `engine.initial
 
 | Library | Coordinate | Source |
 |---|---|---|
-| ML Kit image labeling, **bundled** base model | `com.google.mlkit:image-labeling:17.0.9` (adds about 5.7 MB) | https://developers.google.com/ml-kit/vision/image-labeling/android |
+| ML Kit image labeling, **bundled** base model | `com.google.mlkit:image-labeling:17.0.9` (adds about 5.7 MB). Same INTERNET issue as ML Kit barcode via `mlkit:common`; to be resolved before M6 | https://developers.google.com/ml-kit/vision/image-labeling/android |
 
 ## Reminders, optional (M5, last)
 
