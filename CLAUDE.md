@@ -4,16 +4,17 @@ Read this whole file before writing any code. It is the source of truth for this
 
 ## 1. What we are building
 
-An Android app where two phones catch a spoken promise between two people and turn it into a deal that both people confirm.
+An Android app where the phones of people sitting at one table (up to 5) catch a spoken promise between two of them and turn it into a deal that both people confirm.
 
-Example: Arun says "I'll bring the motor driver tomorrow." Both phones buzz and show the same card: **Arun will bring the motor driver, tomorrow.** Both people tap Yes. Each phone signs the deal. Later both phones remind them, and the receiver taps Done.
+Example: Arun says to Priya "I'll bring the motor driver tomorrow." Arun's and Priya's phones buzz and show the same card: **Arun will bring the motor driver, tomorrow.** Both people tap Yes. Each phone signs the deal. Later both phones remind them, and the receiver taps Done.
 
 Tagline: "Remembers the deal, not the conversation."
 
 Hard product rules:
 - Works fully offline in airplane mode, with only Bluetooth and Wi-Fi radios on. No server, no account, no login, no cloud API at runtime.
 - Never save audio. Never save a transcript. Only the final deal card is stored, plus the one sentence it came from.
-- A deal exists only when both phones have signed it.
+- A deal is between exactly two people and exists only when both of their phones have signed it.
+- Deal content only ever travels between the two phones in the deal. Other phones at the table never receive it.
 - Each phone only processes its own owner's voice. Other voices are dropped in memory.
 
 ## 2. Competition context (iQOO Builders Cup, Round 2)
@@ -27,7 +28,7 @@ Hard product rules:
 ## 3. Scope
 
 Must have (Round 2):
-1. Pair two phones by scanning a QR code.
+1. Form a table of up to 5 phones: one phone starts a table and shows a QR code, the others scan it once.
 2. Listen while the app is open, owner voice only.
 3. Turn a spoken promise into who, what, when.
 4. Show the same card on both phones with the "Deal?" haptic. Yes, Fix, No.
@@ -40,7 +41,7 @@ Should have (do after must-haves work end to end):
 9. Meet-again reminder: when the other phone is nearby and a deal is open, both phones notify.
 10. Hindi and Hinglish ("kal la dunga" makes a card, "dekhta hoon" does not).
 
-Not now: Tamil, automatic language detection, teams of three, "need more time", cloud sync, iOS.
+Not now: Tamil, automatic language detection, deals with more than two parties, "need more time", cloud sync, iOS.
 
 ## 4. Tech stack
 
@@ -51,15 +52,16 @@ Use the latest stable versions. Check official docs before adding a dependency. 
 | Language, UI | Kotlin, Jetpack Compose, Material 3, single activity, Navigation Compose |
 | DI | Manual (one `AppContainer`), no Hilt, to keep build fast |
 | Async | Kotlin coroutines and Flow |
-| Phone to phone | Google Nearby Connections (`play-services-nearby`), `Strategy.P2P_POINT_TO_POINT` |
+| Phone to phone | Google Nearby Connections (`play-services-nearby`), `Strategy.P2P_CLUSTER` (a table of up to 5 phones, full mesh) |
+| Messages and QR payload | kotlinx-serialization JSON (`org.jetbrains.kotlin.plugin.serialization` + `kotlinx-serialization-json`). Canonical bytes for signing are NOT serializer output: they are built explicitly (section 7) |
 | QR | ZXing core to draw the QR; ML Kit barcode scanning, bundled model, with CameraX preview |
 | Audio capture | `AudioRecord`, 16 kHz mono PCM 16-bit, `VOICE_RECOGNITION` source |
 | Voice activity | Silero VAD through sherpa-onnx |
-| Speech to text | sherpa-onnx offline ASR. English: a small English model from the sherpa-onnx pretrained list. Hindi: IndicConformer Hindi int8 sherpa-onnx pack (huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx) |
+| Speech to text | sherpa-onnx offline ASR, AAR v2.0.4 from the GitHub release (no Maven artifact exists), `abiFilters` arm64-v8a only. English: `sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8` (NeMo CTC), compared in M2 against `sherpa-onnx-moonshine-base-en-quantized-2026-02-27`. Hindi: IndicConformer `hi/model.int8.onnx` + shared root `tokens.txt` (huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx; repo tagged Apache-2.0, underlying AI4Bharat model MIT, credit both) |
 | Fallback speech to text | `SpeechRecognizer.createOnDeviceSpeechRecognizer` (API 31+), behind a setting |
-| Owner voice | sherpa-onnx speaker embedding extractor; cosine similarity against an enrolled average |
+| Owner voice | sherpa-onnx speaker embedding extractor with `wespeaker_en_voxceleb_resnet34_LM.onnx` (26.5 MB; the 3D-Speaker default in sherpa's examples is trained on Chinese); cosine similarity against an enrolled average |
 | Promise filter | Kotlin rules (section 7) |
-| Field extraction | FunctionGemma 270M in LiteRT-LM format (huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM) through the LiteRT-LM Kotlin API, one tool `create_deal`. Fallback: rules only |
+| Field extraction | FunctionGemma 270M in LiteRT-LM format (`model.litertlm`, 297 MB, huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM: a third-party conversion of google/functiongemma-270m-it, Gemma licence; Google publishes no official LiteRT-LM build) through `com.google.ai.edge.litertlm:litertlm-android`, one tool `create_deal`. Fallback: rules only |
 | Dates | Own small Kotlin parser (section 7) |
 | Photo | CameraX ImageCapture plus ML Kit image labeling, bundled model |
 | Haptics | `VibrationEffect.Composition`, checked with `Vibrator.areAllPrimitivesSupported`, waveform fallback |
@@ -67,13 +69,20 @@ Use the latest stable versions. Check official docs before adding a dependency. 
 | Storage | Room. Database key wrapped by a Keystore key (SQLCipher if it is quick, else plain Room for Round 2 and note it) |
 | Background | Foreground service with types `microphone` and `connectedDevice`; WorkManager and AlarmManager for reminders |
 | Biometric | `androidx.biometric` to open the app (optional, last) |
-| Build | Gradle Kotlin DSL, version catalog, GitHub Actions builds a release APK |
+| Build | Gradle Kotlin DSL, version catalog. AGP 9 built-in Kotlin (do not apply `org.jetbrains.kotlin.android`), Kotlin 2.5 (LiteRT-LM needs 2.3+), KSP for Room, JDK 21. GitHub Actions builds a debug APK on every push (release APK in M7) |
 
-SDK levels: `minSdk 30` (needed for haptic compositions), `targetSdk` and `compileSdk` the latest stable.
+SDK levels: `minSdk 30` (needed for haptic compositions), `targetSdk 37`, `compileSdk 37.2` (Compose 1.13 needs 37.1+; set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`). Exact versions and sources for every dependency: `docs/DEPENDENCIES.md`.
 
 Package name: `com.kairos.handshake`. App name: "Handshake".
 
-Do NOT add the `INTERNET` permission. If a library refuses to work without it, stop and tell me why before adding it. Its absence is part of our offline proof.
+Do NOT add the `INTERNET` permission. If a library refuses to work without it, stop and tell me why before adding it. Its absence is part of our offline proof. CI runs `scripts/check_no_internet.sh`, which reads the built APK's permissions with `aapt2`.
+
+Manifest notes (from the Nearby Connections get-started page, for targetSdk 37):
+- `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`) on API 31+; `NEARBY_WIFI_DEVICES` (`neverForLocation`) on API 33+.
+- `ACCESS_LOCAL_NETWORK` (API 37+, needed when targeting 37 for Wi-Fi LAN).
+- On Android 11 and 12 Nearby needs `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE` (all `maxSdkVersion="32"`) and `BLUETOOTH`, `BLUETOOTH_ADMIN` (`maxSdkVersion="30"`). Location is never used for anything else.
+- All the above are runtime permissions where dangerous; Nearby refuses to advertise or discover until they are granted.
+- LiteRT-LM GPU backend (if used): `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` and `libvndksupport.so`, inside `<application>`.
 
 ## 5. Models and assets
 
@@ -86,7 +95,7 @@ Model files are large and must never be committed to git (GitHub's per-file limi
 - On first run, copy models from assets to `filesDir` once, with a progress screen.
 - `ModelPaths.kt` is the only place that knows file names.
 
-Expected sizes, roughly: VAD 2 MB, speaker 25 MB, English ASR under 150 MB, Hindi ASR about 130 MB, FunctionGemma about 283 MB.
+Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi ASR 198 MB, FunctionGemma 297 MB. The fetch scripts pin the Hugging Face revisions and verify SHA-256 for every file that has one published.
 
 ## 6. Architecture
 
@@ -95,9 +104,9 @@ app/src/main/java/com/kairos/handshake/
   AppContainer.kt          singletons: db, keys, link, pipeline, haptics
   MainActivity.kt
   ui/                      screens: Onboarding, Enroll, Pair, Home, Listen, DealCard, Settings, Debug
-  identity/                device id, Keystore key pair, public key export
-  pair/                    QR encode and scan, contact storage
-  link/                    NearbyLink: advertise, discover, connect, send, receive; Message codec
+  identity/                device id, display name, Keystore key pair, public key export, Crypto (verify, HMAC)
+  pair/                    TableInvite (QR payload), QR encode (ZXing) and scan (CameraX + ML Kit)
+  link/                    Messages + MessageCodec, Router (broadcast vs point to point), Transport, NearbyTransport, TableSession (join, roster, member auth)
   audio/                   AudioCapture, Vad, SpeakerCheck, Asr (sherpa and android impls)
   extract/                 PromiseRules, DateParser, LlmExtractor, Extractor (rules first, then LLM)
   deal/                    Deal model, canonical bytes, Signer, Verifier, DealRepository
@@ -113,14 +122,25 @@ Rules:
 - Models run on `Dispatchers.Default` with one dedicated thread per model; never on the main thread.
 - Load the LLM lazily, only when a sentence passes the promise rules. Unload after 60 s idle.
 - No audio buffer may outlive its processing. No file write of audio, ever.
+- All sending goes through `Router`. `Router.broadcast` accepts only broadcast message types (`ROSTER`, `SPEAKING`); `Router.sendTo` accepts only point-to-point types and sends to exactly one endpoint. There is no relay and no fallback from one path to the other.
 
 ## 7. Pipeline details
 
-**Pairing**
-1. First launch: make a Keystore EC key pair and a random 128-bit device id. Ask for a display name (demo name).
-2. Pair screen shows a QR with JSON `{v:1, id, name, pub}` (public key base64, X.509 encoded).
-3. The other phone scans it, stores the contact, then both connect over Nearby. Each side sends a random nonce; the other signs it; both verify against the scanned key. Only then is the contact marked trusted.
-4. Pairing is two-way: both phones scan each other, or after one scan, the scanned phone receives the scanner's QR payload over the authenticated link.
+**Identity**
+1. First launch: make a Keystore EC P-256 key pair (StrongBox when available, non-exportable) and a random 128-bit device id. Ask for a display name (demo name).
+
+**Table session (up to 5 phones)**
+1. One phone taps "Start table". It becomes the host and shows a QR with JSON `{v, sessionId, sessionSecret, hostName, hostPub}` (random 64-bit session id, random 128-bit secret, both base64url; host public key base64 X.509).
+2. Every phone in a table advertises and discovers on Nearby with `Strategy.P2P_CLUSTER`. Endpoint names are `<sessionId>.H` for the host and `<sessionId>.<first 12 hex of device id>` for members, so phones from other tables are ignored.
+3. A joiner scans the QR and connects to the host endpoint. Host sends `CHALLENGE {nonce}`. Joiner replies `HELLO {id, name, pub, nonce, mac, sig}` where `mac` = HMAC-SHA256(sessionSecret, "HS-HELLO|sessionId|hostNonce|id|pub") proves it knows the secret and `sig` = its signature over "HS-HELLO|sessionId|hostNonce|id" proves it holds the key. Host verifies both, then replies `WELCOME {hostId, sig}` with its signature over "HS-WELCOME|sessionId|joinerNonce|hostId", which the joiner checks against `hostPub` from the QR.
+4. The host then broadcasts `ROSTER {sessionId, members: [{id, name, pub}]}` to everyone. Members accept a roster only from the authenticated host. No pairwise QR scanning is needed.
+5. Members connect to each other directly (full mesh): for each pair of non-host members, the one with the smaller id requests the connection. Both sides send `AUTH {id, nonce}` and answer with `AUTH_PROOF {sig}` over "HS-AUTH|sessionId|peerNonce|ownId"; each side verifies against the roster key. Only authenticated links carry messages; unauthenticated connections are dropped after 15 s.
+6. Every roster member is saved as a trusted contact, for meet-again later.
+
+**Who gets what (link rules)**
+- Broadcast to all phones in the table: only `ROSTER` and `SPEAKING {startMs, endMs, rms, ownerMatched}`. Never text, never audio, never deal content.
+- Point to point, only between the two people in the deal, to that single endpointId: `DRAFT`, `FIX`, `TAP`, `ACK`, `DONE`, `PING`. Handshake messages (`CHALLENGE`, `HELLO`, `WELCOME`, `AUTH`, `AUTH_PROOF`) are point to point too.
+- A unit test proves `DRAFT`, `TAP` and `DONE` reach exactly one endpoint and never the broadcast path.
 
 **Enrollment**
 - Owner reads 3 short sentences (about 4 s each). Store the averaged speaker embedding in Room (it is not audio). Show a threshold slider on the Debug screen, default from testing.
@@ -128,9 +148,15 @@ Rules:
 **Listening**
 1. User taps Start. Start the foreground service from that tap (Android does not allow a microphone foreground service to start from the background). Show an ongoing notification with Pause and Stop.
 2. `AudioCapture` gives 16 kHz frames. `Vad` cuts speech segments (min 0.5 s, max 8 s).
-3. For each segment: speaker embedding, cosine to owner. Below threshold: drop. Also send `LEVEL {segStartMs, segEndMs, rms}` to the peer; if the peer reports a louder segment overlapping in time, drop ours (the peer owns it). Clock offset is estimated at connect with a simple ping exchange.
+3. For each segment: speaker embedding, cosine to owner. Broadcast `SPEAKING {startMs, endMs, rms, ownerMatched}` to the table. A phone keeps a segment only if its owner's voice matches AND no other phone reported an overlapping `SPEAKING` event with `ownerMatched=true` and higher rms (that phone's owner said it). Everything else is dropped in memory. Clock offset to each member is estimated at connect with a simple ping exchange.
 4. Kept segment goes to `Asr`. Text is kept in memory only, for at most 30 s.
 5. Text goes to `Extractor`.
+
+**Who is the receiver**
+- The speaker of the promise is the owner (A). The receiver (B) is resolved in this order:
+  1. a roster name said in the sentence;
+  2. the roster member whose `SPEAKING` event ended most recently before A's sentence, within 20 s;
+  3. if still unclear, A's card shows "To whom?" with roster chips, and nothing is sent until A picks.
 
 **Promise rules (first pass)**
 - English accept: `I'll`, `I will`, `I am going to`, `I'm going to`, `let me`, `I can do`, `I'll get`, `I'll send`, `I'll bring`, `I'll finish`.
@@ -139,23 +165,23 @@ Rules:
 - Reject wins over accept. Keep the lists in `PromiseRules.kt` as data, with unit tests.
 
 **Field extraction**
-- Prompt FunctionGemma with one tool: `create_deal(owner: string, item: string, due_phrase: string)`. `owner` is "me" or the peer's name. Use the LiteRT-LM constrained decoding or function calling API so output is always valid.
+- Prompt FunctionGemma with one tool: `create_deal(owner: string, item: string, due_phrase: string)`. `owner` is "me" or a roster name. LiteRT-LM has no user-facing constrained decoding switch in Kotlin; use its tool calling (`ToolSet` with `@Tool`/`@ToolParam`, `automaticToolCalling = false`), read `message.toolCalls`, validate the arguments ourselves, and use greedy sampling. Anything that is not a valid `create_deal` call goes to the fallback.
 - If the model errors or returns empty `item`, fall back: item = text after the promise verb, due_phrase = any matched time word.
 - `DateParser` turns `due_phrase` into a date and time in the device time zone: today, tonight, tomorrow, kal (means tomorrow when the verb is future), parso, weekday names, "by Friday", "5 pm", "evening". Unknown means null, and the card shows Today, Tomorrow, Pick.
 
-**Deal protocol over Nearby** (JSON messages, each with `type`, `v`, `ts`):
-- `DRAFT {deal}`: proposer sends the draft. Both show the card and play DEAL haptic.
+**Deal protocol over Nearby** (kotlinx-serialization JSON messages, each with `type`, `v`, `ts`; all sent point to point between A and B only):
+- `DRAFT {deal}`: A sends the draft to B. Both show the card and play DEAL haptic.
 - `FIX {dealId, fields}`: either side edits; the other side sees the change.
 - `TAP {dealId, choice: yes|no, sig?}`: on yes, `sig` is the signature over the deal's canonical bytes.
 - When a phone has its own yes signature and a valid peer signature, it saves the deal as `SIGNED` and sends `ACK`.
 - `DONE {dealId, sig}`: receiver marks done, signature over canonical bytes plus `"DONE"`. Both mark `DONE`, play DONE haptic.
 - `PING {openDealIds}`: sent on reconnect, drives meet-again.
 
-**Canonical bytes**: UTF-8 JSON with sorted keys of `{id, ownerId, receiverId, item, dueIso, createdAt, sourceText, photoSha256?}`. Signatures are base64 DER.
+**Canonical bytes**: UTF-8 JSON with sorted keys of `{id, ownerId, receiverId, item, dueIso, createdAt, sourceText, photoSha256?}`, built explicitly by our own code (fixed key order, no whitespace, absent optional keys omitted, strings escaped by one tested function). Never use serializer output for signing. Signatures are base64 DER.
 
 **Reminders**
 - Schedule at due time (and 1 hour before if the due time has a clock time). Notification plus REMIND haptic.
-- Meet-again: while the service runs, Nearby discovery stays on. When a trusted peer connects and there is an open deal between us, notify on both phones: "Priya is nearby. Motor driver due today."
+- Meet-again: while the service runs, Nearby discovery stays on. When a trusted contact's phone is found and there is an open deal between us, notify on both phones: "Priya is nearby. Motor driver due today."
 
 **Haptics**
 - DEAL: `PRIMITIVE_QUICK_RISE` then `PRIMITIVE_CLICK`.
@@ -181,24 +207,26 @@ Rules:
 - Drop non-owner audio immediately. No audio or transcript on disk. Grep the code for `FileOutputStream` in audio code before release.
 - The LLM can only produce `create_deal` arguments. It can never trigger any other action.
 - Keys never leave the Keystore. Private keys are non-exportable.
+- The session secret is only in the QR and in memory. Joiners must prove it (HMAC) and prove their key (signature) before they get the roster.
+- Phones outside a deal never receive its content: deal messages are point to point only, enforced by `Router` types and a unit test.
 - "Delete all" in Settings wipes the database, enrollment, photos, contacts and keys.
 
 ## 10. Milestones
 
-Work one milestone at a time. At the end of each, build a debug APK, tell me exactly what to test on two phones, and wait for my "ok" before starting the next.
+Work one milestone at a time. At the end of each, build a debug APK, tell me exactly what to test on the phones (3 for anything that touches the link), and wait for my "ok" before starting the next.
 
 - **M0 Skeleton:** project, version catalog, Compose shell with all screens as placeholders, Room, AppContainer, manifest permissions, GitHub Actions build, README with credits section, `.gitignore` with `models/`. Model fetch and push scripts.
-- **M1 Identity, pair, link:** keys, QR show and scan, Nearby connect with signed challenge, send a text message both ways on the Debug screen.
-- **M2 Audio:** AudioCapture, VAD, enrollment, speaker check, English ASR, all visible live on the Debug screen. Quiet-room test: two people, each phone should keep only its owner.
+- **M1 Identity, table, link:** keys, Start table and Join table with QR, HMAC join and signed member auth, roster, broadcast vs point-to-point router with unit test. Debug screen shows the roster, sends a test message to one chosen member and a SPEAKING ping to all.
+- **M2 Audio:** AudioCapture, VAD, enrollment, speaker check, English ASR, all visible live on the Debug screen. Quiet-room test: three people, each phone should keep only its owner (SPEAKING overlap rule).
 - **M3 Extract:** PromiseRules with unit tests, DateParser with unit tests, FunctionGemma `create_deal`, fallback path. Debug screen shows the decision for each sentence.
-- **M4 Deal:** DRAFT, FIX, TAP, signing, verifying, Room, DealCard UI, DEAL haptic. End to end: spoken promise to signed card on both phones.
+- **M4 Deal:** DRAFT, FIX, TAP, signing, verifying, Room, DealCard UI, DEAL haptic. End to end: spoken promise to signed card on the two phones in the deal, nothing on the third. Receiver resolution and "To whom?".
 - **M5 Remind and done:** reminders, DONE flow, meet-again, REMIND and DONE haptics.
 - **M6 Should-haves:** photo attach, Hindi model, settings for language.
 - **M7 Release:** release APK with models bundled, GitHub release, README with test numbers, screenshots, credits.
 
 ## 11. Testing
 
-- Unit tests: PromiseRules, DateParser, canonical bytes, sign and verify, message codec.
+- Unit tests: PromiseRules, DateParser, canonical bytes, sign and verify, HMAC join, message codec, Router (deal messages reach one endpoint only), receiver resolution, SPEAKING overlap rule.
 - `docs/TEST_RESULTS.md`: 50 promises and 50 ordinary sentences, quiet room and canteen. Record correct cards, missed promises, false cards, wrong speaker, average seconds from end of sentence to card. Report real numbers only.
 - Before each milestone hand-off: `./gradlew lint test assembleDebug` must pass.
 
@@ -209,4 +237,15 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - Never commit model files, keystores, or `local.properties`.
 - Keep every user-facing string in `strings.xml`.
 - When something in this file turns out to be wrong (an API changed, a model does not load), say so, propose the smallest fix, and update this file.
+
+## 13. Repo and git rules
+
+- Remote: https://github.com/Kodat510/KAIROS-handshake.git. Push to `main` after each working step that builds. Never force-push or rewrite pushed history.
+- Commits are authored by the repo owner only. No Co-Authored-By trailers, no "Generated with" lines, no AI attribution anywhere: commits, PR text, README or code comments. Check `git log --format='%an %ae%n%b'` before pushing.
+- Conventional commit messages (`feat:`, `fix:`, `chore:`, `docs:`, `test:`), short and specific.
+- Markdown files allowed: README.md, CLAUDE.md, docs/DEPENDENCIES.md, and docs/TEST_RESULTS.md (M7). No other .md files: no notes, plans, summaries or changelogs. Progress goes in commit messages.
+- No duplicate, backup, temp or unused files (no `*_old`, `*_v2`, copies, `.bak`, scratch). Delete dead code instead of commenting it out.
+- README reads like a real product repo: what it is, demo (GIF placeholder), features, how it works (one Mermaid diagram), tech stack, build and install, model download, privacy, open source credits with licences, team (Adithya Kunchinadka, Dharma Teja Koppada). Update it every milestone.
+- LICENSE: Apache-2.0.
+- `.gitignore` covers `models/`, keystores, `local.properties`, build outputs and `.claude/settings.local.json`.
 - Commit after each working step with a clear message. Never rewrite history.

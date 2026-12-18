@@ -13,6 +13,7 @@ M0 only uses the "Build and core" group. The rest are added in the milestone nam
 | Android Gradle Plugin | `com.android.application` 9.5.3 | https://developer.android.com/build/releases/gradle-plugin |
 | Kotlin | 2.5.0, used through AGP 9 built-in Kotlin. The `org.jetbrains.kotlin.android` plugin is **not** applied | https://developer.android.com/build/migrate-to-built-in-kotlin |
 | Compose compiler | `org.jetbrains.kotlin.plugin.compose` 2.5.0 (same as Kotlin) | https://developer.android.com/develop/ui/compose/compiler |
+| Serialization plugin | `org.jetbrains.kotlin.plugin.serialization` 2.5.0 (same as Kotlin) | https://github.com/Kotlin/kotlinx.serialization |
 | KSP (for Room) | `com.google.devtools.ksp` 2.3.16 (KSP 2.3+ is not tied to a Kotlin version) | https://developer.android.com/build/migrate-to-ksp |
 | compileSdk | 37.2, set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`. Compose 1.13 (BOM 2026.12.00) needs 37.1 or newer | SDK manager `repository2-3.xml`, Gradle error from Compose AAR metadata |
 | targetSdk | 37 (latest stable; 38 is still beta; AGP 9.5 supports up to 37) | same |
@@ -38,7 +39,8 @@ Why Kotlin 2.5.0 and not the 2.2.10 that AGP 9.5 bundles: LiteRT-LM 0.17 and new
 
 | Library | Coordinate | Source |
 |---|---|---|
-| Nearby Connections | `com.google.android.gms:play-services-nearby:19.5.1` | https://developers.google.com/nearby/connections/android/get-started (version from Google Maven `maven-metadata.xml`) |
+| kotlinx-serialization (messages, QR payload) | `org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0` | https://github.com/Kotlin/kotlinx.serialization/releases |
+| Nearby Connections (`Strategy.P2P_CLUSTER`) | `com.google.android.gms:play-services-nearby:19.5.1` | https://developers.google.com/nearby/connections/android/get-started (version from Google Maven `maven-metadata.xml`) |
 | ZXing core (draw QR) | `com.google.zxing:core:3.5.4` | https://github.com/zxing/zxing/releases |
 | ML Kit barcode, **bundled** | `com.google.mlkit:barcode-scanning:17.3.0` (adds about 2.4 MB; no model download) | https://developers.google.com/ml-kit/vision/barcode-scanning/android |
 | CameraX | `androidx.camera:camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`, `camera-compose`, all `1.7.0` | https://developer.android.com/jetpack/androidx/releases/camera |
