@@ -1,0 +1,104 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+}
+
+android {
+    namespace = "com.kairos.handshake"
+    // Compose 1.13 needs compileSdk 37.1+. 37.2 is the latest stable minor release.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
+
+    defaultConfig {
+        applicationId = "com.kairos.handshake"
+        minSdk = 30
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.0.1"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    lint {
+        abortOnError = true
+        // Version-bump hints are expected while we pin versions on purpose.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+// Release builds bundle models/ (repo root) as assets/models/. Debug builds do not:
+// they load from filesDir/models/, filled by scripts/push_models.sh.
+abstract class CopyModelsTask : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val models: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile
+        out.deleteRecursively()
+        val target = File(out, "models")
+        target.mkdirs()
+        val src = models.files.firstOrNull { it.isDirectory }
+        if (src == null) {
+            logger.warn("models/ not found. Release APK will have no models. Run scripts/fetch_models.sh first.")
+            return
+        }
+        src.copyRecursively(target, overwrite = true)
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val task = tasks.register<CopyModelsTask>("copy${variant.name.replaceFirstChar { it.uppercase() }}Models") {
+            models.from(rootProject.layout.projectDirectory.dir("models"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, CopyModelsTask::outputDir)
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.kotlinx.coroutines.android)
+
+    debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
+}

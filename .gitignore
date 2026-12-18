@@ -1,1 +1,32 @@
+# Models are large and fetched by scripts/fetch_models.*; never commit them
+/models/
+/app/src/main/assets/models/
+
+# Native AARs fetched by script (sherpa-onnx)
+/app/libs/*.aar
+
+# Signing
+*.jks
+*.keystore
+keystore.properties
+
+# Local machine
+local.properties
+.gradle/
+.kotlin/
+build/
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+
+# Local tool config
+.claude/settings.local.json
 opencode.json
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store

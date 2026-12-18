@@ -1,0 +1,103 @@
+# Dependencies
+
+Checked against official sources on 2026-12-18. Versions are the newest **stable** release on that date (no alpha, beta or rc). The version catalog is `gradle/libs.versions.toml`; this file explains where each entry came from.
+
+M0 only uses the "Build and core" group. The rest are added in the milestone named in the last column, and not before.
+
+## Build toolchain
+
+| Item | Version | Source |
+|---|---|---|
+| JDK | 21 (Temurin 21.0.13.1+2). AGP 9.5 needs JDK 17 or newer | https://adoptium.net/temurin/releases/?version=21 |
+| Gradle | 9.9.4 (AGP 9.5 needs 9.6.0 or newer) | https://services.gradle.org/versions/current |
+| Android Gradle Plugin | `com.android.application` 9.5.3 | https://developer.android.com/build/releases/gradle-plugin |
+| Kotlin | 2.5.0, used through AGP 9 built-in Kotlin. The `org.jetbrains.kotlin.android` plugin is **not** applied | https://developer.android.com/build/migrate-to-built-in-kotlin |
+| Compose compiler | `org.jetbrains.kotlin.plugin.compose` 2.5.0 (same as Kotlin) | https://developer.android.com/develop/ui/compose/compiler |
+| KSP (for Room) | `com.google.devtools.ksp` 2.3.16 (KSP 2.3+ is not tied to a Kotlin version) | https://developer.android.com/build/migrate-to-ksp |
+| compileSdk | 37.2, set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`. Compose 1.13 (BOM 2026.12.00) needs 37.1 or newer | SDK manager `repository2-3.xml`, Gradle error from Compose AAR metadata |
+| targetSdk | 37 (latest stable; 38 is still beta; AGP 9.5 supports up to 37) | same |
+| minSdk | 30 | CLAUDE.md section 4 |
+
+Why Kotlin 2.5.0 and not the 2.2.10 that AGP 9.5 bundles: LiteRT-LM 0.17 and newer need Kotlin 2.3 or newer (LiteRT-LM getting started doc). Putting the 2.5.0 Compose plugin on the build classpath makes AGP use KGP 2.5.0.
+
+## Build and core (M0)
+
+| Library | Coordinate | Source |
+|---|---|---|
+| Compose BOM | `androidx.compose:compose-bom:2026.12.00` | https://developer.android.com/develop/ui/compose/bom |
+| Material 3, UI, tooling | `androidx.compose.material3:material3`, `androidx.compose.ui:ui`, `ui-tooling-preview`, `ui-tooling` (versions from the BOM) | same |
+| Activity Compose | `androidx.activity:activity-compose:1.13.0` | https://developer.android.com/jetpack/androidx/releases/activity |
+| Navigation Compose | `androidx.navigation:navigation-compose:2.10.2` | https://developer.android.com/jetpack/androidx/releases/navigation |
+| Lifecycle | `androidx.lifecycle:lifecycle-runtime-compose:2.11.1`, `lifecycle-viewmodel-compose:2.11.1` | https://developer.android.com/jetpack/androidx/releases/lifecycle |
+| Core KTX | `androidx.core:core-ktx:1.20.0` | https://developer.android.com/jetpack/androidx/releases/core |
+| Room | `androidx.room:room-runtime:2.8.5`, `room-ktx:2.8.5`, `ksp("androidx.room:room-compiler:2.8.5")` | https://developer.android.com/jetpack/androidx/releases/room |
+| Coroutines | `org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0` | https://github.com/Kotlin/kotlinx.coroutines/releases |
+| Tests | `junit:junit:4.13.2` | https://junit.org/junit4/ |
+
+## Phone to phone (M1)
+
+| Library | Coordinate | Source |
+|---|---|---|
+| Nearby Connections | `com.google.android.gms:play-services-nearby:19.5.1` | https://developers.google.com/nearby/connections/android/get-started (version from Google Maven `maven-metadata.xml`) |
+| ZXing core (draw QR) | `com.google.zxing:core:3.5.4` | https://github.com/zxing/zxing/releases |
+| ML Kit barcode, **bundled** | `com.google.mlkit:barcode-scanning:17.3.0` (adds about 2.4 MB; no model download) | https://developers.google.com/ml-kit/vision/barcode-scanning/android |
+| CameraX | `androidx.camera:camera-core`, `camera-camera2`, `camera-lifecycle`, `camera-view`, `camera-compose`, all `1.7.0` | https://developer.android.com/jetpack/androidx/releases/camera |
+
+The Nearby manifest permissions are listed in the official get-started page and copied into `AndroidManifest.xml`. With targetSdk 37 the list includes `ACCESS_LOCAL_NETWORK` (API 37+). It also includes location permissions limited to API 32 and below, because Nearby needs them on Android 11 and 12.
+
+## Audio (M2, M6)
+
+**sherpa-onnx** has no Maven Central artifact (`repo1.maven.org/maven2/com/k2fsa/` returns 404). Use the AAR from the GitHub release:
+
+```
+mkdir -p app/libs
+curl -L -o app/libs/sherpa-onnx-2.0.4.aar \
+  https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
+echo "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc  app/libs/sherpa-onnx-2.0.4.aar" | sha256sum -c
+```
+
+Then `implementation(files("libs/sherpa-onnx-2.0.4.aar"))`. The AAR is 58 MB with all ABIs, so the app will set `abiFilters += "arm64-v8a"`. Kotlin package `com.k2fsa.sherpa.onnx`; classes `Vad` + `SileroVadModelConfig` + `VadModelConfig`, `OfflineRecognizer` + `OfflineRecognizerConfig` + `OfflineModelConfig`, `SpeakerEmbeddingExtractor` + `SpeakerEmbeddingExtractorConfig`. Every constructor takes `assetManager: AssetManager? = null`; pass `null` to load from a file path (our case, since models live in `filesDir/models/`).
+
+- Release page: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4
+- Kotlin API source: https://github.com/k2-fsa/sherpa-onnx/tree/master/sherpa-onnx/kotlin-api
+- Docs: https://k2-fsa.github.io/sherpa/onnx/android/index.html
+
+## Extraction (M3)
+
+| Library | Coordinate | Source |
+|---|---|---|
+| LiteRT-LM | `com.google.ai.edge.litertlm:litertlm-android:0.21.0` (Google Maven) | https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md |
+
+API: `Engine(EngineConfig(modelPath, backend = Backend.CPU()))`, `engine.initialize()` off the main thread, `engine.createConversation(ConversationConfig(tools = listOf(tool(DealTools())), automaticToolCalling = false))`, then read `message.toolCalls`. Tools are a `ToolSet` class with `@Tool` and `@ToolParam`. GPU backend needs `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` and `libvndksupport.so` in the manifest.
+
+## Photo (M6)
+
+| Library | Coordinate | Source |
+|---|---|---|
+| ML Kit image labeling, **bundled** base model | `com.google.mlkit:image-labeling:17.0.9` (adds about 5.7 MB) | https://developers.google.com/ml-kit/vision/image-labeling/android |
+
+## Reminders, optional (M5, last)
+
+| Library | Coordinate | Source |
+|---|---|---|
+| WorkManager | `androidx.work:work-runtime-ktx:2.12.0` | https://developer.android.com/jetpack/androidx/releases/work |
+| Biometric | `androidx.biometric:biometric:1.4.0` | https://developer.android.com/jetpack/androidx/releases/biometric |
+
+## Models (not in git; fetched by `scripts/fetch_models.sh`)
+
+| Model | File | Size | Source |
+|---|---|---|---|
+| Silero VAD | `silero_vad.onnx` | 0.6 MB | https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models |
+| Speaker embedding | `wespeaker_en_voxceleb_resnet34_LM.onnx` | 26.5 MB | https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models (the misspelling is in the real tag) |
+| English ASR | `sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8` | 104 MB archive | https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models |
+| Hindi ASR | `hi/model.int8.onnx` + shared root `tokens.txt` | 198 MB | https://huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx |
+| FunctionGemma 270M | `model.litertlm` | 297 MB | https://huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM (third-party conversion of https://huggingface.co/google/functiongemma-270m-it, Gemma licence) |
+
+The English ASR choice is provisional. M2 compares it with `sherpa-onnx-moonshine-base-en-quantized-2026-02-27` (111 MB) on Indian-accented speech and keeps the better one.
+
+## Fonts (bundled in `app/src/main/res/font/`)
+
+| Font | File | Licence | Source |
+|---|---|---|---|
+| Space Grotesk (variable) | `space_grotesk.ttf` | SIL OFL 1.1 | https://github.com/google/fonts/tree/main/ofl/spacegrotesk |
+| Inter (variable) | `inter.ttf` | SIL OFL 1.1 | https://github.com/google/fonts/tree/main/ofl/inter |
