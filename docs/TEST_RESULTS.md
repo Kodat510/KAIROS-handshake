@@ -47,9 +47,15 @@ Notes:
 - Lite release APK: 63 MB.
 - Nearby pack transfer between two phones: not tested yet (needs two phones; the emulator has no Nearby).
 
+## 16 KB pages and Android 17 (emulator, Dec 20, 2026)
+
+- Android 17 (API 37) Google APIs image with 16 KB pages (`getconf PAGE_SIZE` = 16384): the lite debug build installs, loads the sherpa-onnx native libraries and gives the same self-test result as Android 11 (27 of 30 English clips).
+- Release APKs: all 11 native libraries (arm64-v8a) have ELF LOAD alignment of at least 16 KB; `zipalign -c -P 16 -v 4` passes.
+- Compose UI tests (`connectedLiteDebugAndroidTest`, Android 11 emulator): 4 of 4 pass (onboarding, table, deal card, packs).
+
 ## Screens (emulator, Dec 20, 2026)
 
-Checked by screenshot on Android 11: Packs, Onboarding, Enroll, Home (empty state), Settings (language), Debug, and a deal card from a typed sentence ("I will bring the motor driver tomorrow at 5 pm" became "You will bring the motor driver, Tomorrow, 5:00 PM", with "To whom?" because no table was running).
+Checked by screenshot on Android 11: Packs, Onboarding, Enroll, Home (empty state), Settings (language), Debug, and a deal card from a typed sentence ("I will bring the motor driver tomorrow at 5 pm" became "You will bring the motor driver, Tomorrow, 5:00 PM", with "To whom?" because no table was running). Android 17 edge-to-edge with gesture navigation, and 200% font size: text reflows and scrolls, nothing is cut off.
 
 ## Spoken promises on phones (device)
 
