@@ -80,7 +80,8 @@ Do NOT add the `INTERNET` permission. If a library refuses to work without it, s
 Manifest notes (from the Nearby Connections get-started page, for targetSdk 37):
 - `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`) on API 31+; `NEARBY_WIFI_DEVICES` (`neverForLocation`) on API 33+.
 - `ACCESS_LOCAL_NETWORK` (API 37+, needed when targeting 37 for Wi-Fi LAN).
-- On Android 11 and 12 Nearby needs `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION`, `ACCESS_WIFI_STATE`, `CHANGE_WIFI_STATE` (all `maxSdkVersion="32"`) and `BLUETOOTH`, `BLUETOOTH_ADMIN` (`maxSdkVersion="30"`). Location is never used for anything else.
+- `ACCESS_WIFI_STATE` and `CHANGE_WIFI_STATE` on every API level, with no `maxSdkVersion`: current Play services Nearby fails with `MISSING_PERMISSION_ACCESS_WIFI_STATE` (8032) on Android 13+ without them (seen on a real phone). Both are normal install-time permissions.
+- On Android 11 and 12 Nearby needs `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (`maxSdkVersion="32"`) and `BLUETOOTH`, `BLUETOOTH_ADMIN` (`maxSdkVersion="30"`). Location is never used for anything else.
 - All the above are runtime permissions where dangerous; Nearby refuses to advertise or discover until they are granted.
 - LiteRT-LM GPU backend (if used): `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` and `libvndksupport.so`, inside `<application>`.
 
