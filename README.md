@@ -22,7 +22,7 @@ Everything runs on the phones, in airplane mode with only Bluetooth and Wi-Fi on
 - **Meet again.** When the two phones link again with a deal still open, both say so.
 - **Add to calendar.** One tap hands the deal to the phone's calendar app; no calendar permission.
 - **Your language.** English, Hindi, Tamil or Kannada per person, including Hinglish, Tanglish and Kanglish in Roman letters.
-- **Small install, models as packs.** The lite APK is 58 MB. Speech packs come from a nearby phone, a file, or a computer, and every file is checked against its SHA-256.
+- **Small install, models as packs.** The lite APK is 63 MB. Speech packs come from a nearby phone, a file, or a computer, and every file is checked against its SHA-256.
 - **Ready to link.** Before a table starts, the app checks Bluetooth, Wi-Fi radio, location (Android 11 and 12), permissions, notifications and Google Play services, with a fix button for each.
 - **Runs on Android 11 and newer.**
 
@@ -61,8 +61,8 @@ Download from the [latest release](https://github.com/Kodat510/KAIROS-handshake/
 
 | Option | File | Size | What you get |
 |---|---|---|---|
-| Lite (recommended) | `Handshake-lite.apk` | 58 MB | App, voice detection and voice check. Add speech packs afterwards. |
-| Full | `Handshake-full.apk` | about 670 MB | Lite plus English and Hindi speech and FunctionGemma. Tamil and Kannada stay packs. |
+| Lite (recommended) | `Handshake-lite.apk` | 63 MB | App, voice detection and voice check. Add speech packs afterwards. |
+| Full | `Handshake-full.apk` | 689 MB | Lite plus English and Hindi speech and FunctionGemma. Tamil and Kannada stay packs. |
 | Packs | `handshake-pack-<name>-v1.zip` | 27 to 297 MB | `core`, `en`, `hi`, `ta`, `kn`, `llm`, each with a manifest of SHA-256 hashes. |
 
 Ways to get packs onto a phone, all without internet in the app:

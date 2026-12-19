@@ -107,7 +107,7 @@ Model files are large and must never be committed to git (GitHub's per-file limi
 - On first run, copy bundled models from assets to `filesDir` once (verified), with a progress screen.
 - `ModelPaths.kt` is the only place that knows file names.
 
-Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi, Tamil and Kannada ASR 189 MB each, FunctionGemma 284 MB. Pack zips: core 27.2 MB, en 131.7 MB, hi/ta/kn 197.7 MB, llm 297.2 MB. Lite release APK 58 MB. The fetch scripts pin the Hugging Face revisions and verify SHA-256 for every file that has one published.
+Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi, Tamil and Kannada ASR 189 MB each, FunctionGemma 284 MB. Pack zips: core 27.2 MB, en 131.7 MB, hi/ta/kn 197.7 MB, llm 297.2 MB. Lite release APK 63 MB. The fetch scripts pin the Hugging Face revisions and verify SHA-256 for every file that has one published.
 
 ## 6. Architecture
 

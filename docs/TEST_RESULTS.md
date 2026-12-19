@@ -44,7 +44,7 @@ Notes:
 
 - `scripts/push_models.sh --packs core,en` then `--packs hi,ta,kn`: every file verified against its SHA-256 and shown as Ready on the Packs screen. All four speech models loaded and ran in the self-test.
 - Pack zips (`scripts/make_packs.sh`): core 27.2 MB, en 131.7 MB, hi 197.7 MB, ta 197.7 MB, kn 197.7 MB, llm 297.2 MB.
-- Lite release APK: 58 MB.
+- Lite release APK: 63 MB.
 - Nearby pack transfer between two phones: not tested yet (needs two phones; the emulator has no Nearby).
 
 ## Screens (emulator, Dec 20, 2026)
