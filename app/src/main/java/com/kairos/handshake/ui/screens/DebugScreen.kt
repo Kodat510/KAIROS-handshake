@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Slider
 import androidx.compose.material3.rememberSliderState
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -50,6 +55,11 @@ fun DebugScreen(container: AppContainer, onBack: () -> Unit) {
     val threshold by container.voice.threshold.collectAsStateWithLifecycle()
     val voiceFlow = remember { db.voice().observeCount() }
     val enrolled by voiceFlow.collectAsStateWithLifecycle(initialValue = 0)
+    val extraction = container.extraction
+    val lastExtraction by extraction.last.collectAsStateWithLifecycle()
+    val extracting by extraction.busy.collectAsStateWithLifecycle()
+    var testSentence by rememberSaveable { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     val askListen = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (hasMic(context)) ListenService.start(context)
     }
@@ -116,6 +126,40 @@ fun DebugScreen(container: AppContainer, onBack: () -> Unit) {
             }) { Text(stringResource(R.string.debug_listen_start)) }
         } else {
             OutlinedButton(onClick = { ListenService.stop(context) }) { Text(stringResource(R.string.debug_listen_stop)) }
+        }
+
+        HorizontalDivider()
+        Text(stringResource(R.string.debug_extract), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.debug_extract_llm_model, if (container.llm.available) yes else no),
+            style = MonoSmall,
+        )
+        OutlinedTextField(
+            value = testSentence,
+            onValueChange = { testSentence = it },
+            label = { Text(stringResource(R.string.debug_extract_input)) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedButton(
+            onClick = { scope.launch { extraction.submit(testSentence) } },
+            enabled = testSentence.isNotBlank() && !extracting,
+        ) { Text(stringResource(if (extracting) R.string.debug_extract_running else R.string.debug_extract_run)) }
+        lastExtraction?.let { x ->
+            Text(stringResource(R.string.debug_extract_sentence, x.sentence), style = MonoSmall)
+            Text(stringResource(R.string.debug_extract_rule, x.rules.decision.name, x.rules.phrase ?: none), style = MonoSmall)
+            x.fields?.let { f ->
+                Text(stringResource(R.string.debug_extract_fields, f.owner, f.item, f.duePhrase ?: none), style = MonoSmall)
+                Text(
+                    stringResource(
+                        R.string.debug_extract_due,
+                        f.due?.at?.toString() ?: none,
+                        if (f.due?.clockTime == true) yes else no,
+                        f.source.name,
+                    ),
+                    style = MonoSmall,
+                )
+            }
+            Text(stringResource(R.string.debug_extract_latency, x.llmMs, x.totalMs), style = MonoSmall)
         }
 
         HorizontalDivider()

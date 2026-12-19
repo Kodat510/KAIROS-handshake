@@ -9,6 +9,9 @@ import com.kairos.handshake.audio.ModelHub
 import com.kairos.handshake.audio.VoiceStore
 import com.kairos.handshake.data.AppDatabase
 import com.kairos.handshake.data.Contact
+import com.kairos.handshake.extract.ExtractionFeed
+import com.kairos.handshake.extract.Extractor
+import com.kairos.handshake.extract.FunctionGemma
 import com.kairos.handshake.identity.IdentityStore
 import com.kairos.handshake.link.NearbyLink
 import com.kairos.handshake.link.RosterMember
@@ -20,6 +23,7 @@ import com.kairos.handshake.listen.PeerSpeechLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -56,6 +60,18 @@ class AppContainer(context: Context) {
     private val peerSpeech = PeerSpeechLog()
 
     val listen: ListenPipeline by lazy { ListenPipeline(capture, models, voice, peerSpeech, table, scope) }
+
+    /** FunctionGemma, loaded only when a sentence passes the promise rules. */
+    val llm = FunctionGemma(ModelPaths.file(appContext.filesDir, ModelPaths.LLM), appContext.cacheDir, scope)
+
+    val extraction: ExtractionFeed by lazy {
+        ExtractionFeed(
+            extractor = Extractor(llm),
+            sentences = listen.heard.map { it.text },
+            rosterNames = { table.state.value.roster.filter { it.id != identity.deviceId }.map { it.name } },
+            scope = scope,
+        )
+    }
 
     init {
         table.onSpeaking = { memberId, message, receivedAt ->

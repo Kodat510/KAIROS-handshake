@@ -162,8 +162,8 @@ Rules:
 **Promise rules (first pass)**
 - English accept: `I'll`, `I will`, `I am going to`, `I'm going to`, `let me`, `I can do`, `I'll get`, `I'll send`, `I'll bring`, `I'll finish`.
 - Hinglish accept (endings after a verb stem): `dunga`, `dungi`, `doonga`, `karunga`, `karungi`, `la dunga`, `bhej dunga`, `de dunga`, `kar dunga`, `le aaunga`, `le aunga`, `kar deta hoon`.
-- Reject (soft): `dekhta hoon`, `dekhte hain`, `try karunga`, `maybe`, `I'll try`, `I might`, `let's see`, `shayad`.
-- Reject wins over accept. Keep the lists in `PromiseRules.kt` as data, with unit tests.
+- Reject (soft): `dekhta hoon`, `dekhte hain`, `try karunga`, `maybe`, `I'll try`, `I might`, `let's see`, `shayad`, plus `let me see`, `let me think`, `I'll think`, `I will try` (they start like an accept phrase).
+- Reject wins over accept; the longest accept phrase wins. Hinglish endings also match glued to the stem ("bhejdunga"). Keep the lists in `PromiseRules.kt` as data, with unit tests.
 
 **Field extraction**
 - Prompt FunctionGemma with one tool: `create_deal(owner: string, item: string, due_phrase: string)`. `owner` is "me" or a roster name. LiteRT-LM has no user-facing constrained decoding switch in Kotlin; use its tool calling (`ToolSet` with `@Tool`/`@ToolParam`, `automaticToolCalling = false`), read `message.toolCalls`, validate the arguments ourselves, and use greedy sampling. Anything that is not a valid `create_deal` call goes to the fallback.

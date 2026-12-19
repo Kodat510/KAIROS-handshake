@@ -46,6 +46,8 @@ class ListenService : Service() {
                     stopSelf()
                     return START_NOT_STICKY
                 }
+                // Subscribe extraction before the first sentence arrives.
+                (application as HandshakeApp).container.extraction
                 pipeline.start()
             }
         }

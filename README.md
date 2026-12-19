@@ -6,7 +6,7 @@ Handshake is an offline Android app for people sitting at the same table. When s
 
 Everything runs on the phones, in airplane mode with only Bluetooth and Wi-Fi on. There is no server, no account and no internet permission. Audio and transcripts are never saved, and each phone only listens to its own owner's voice.
 
-**Status:** in active development. Done: app shell, table linking over Nearby with signed join, on-device voice pipeline (voice enrollment, owner-only speech, English speech to text). Next: turning promises into deal fields.
+**Status:** in active development. Done: app shell, table linking over Nearby with signed join, on-device voice pipeline (voice enrollment, owner-only speech, English speech to text), promise detection and field extraction (rules, date parser, FunctionGemma `create_deal`). Next: deal cards signed on both phones.
 
 ## Demo
 

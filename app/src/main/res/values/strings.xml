@@ -115,4 +115,15 @@
     <string name="debug_enrolled">Voice enrolled: %1$s</string>
     <string name="debug_listen_start">Start listening</string>
     <string name="debug_listen_stop">Stop listening</string>
+
+    <string name="debug_extract">Extraction</string>
+    <string name="debug_extract_input">Type a sentence to test</string>
+    <string name="debug_extract_run">Run extraction</string>
+    <string name="debug_extract_running">Running</string>
+    <string name="debug_extract_sentence">Sentence: %1$s</string>
+    <string name="debug_extract_rule">Rules: %1$s (%2$s)</string>
+    <string name="debug_extract_fields">create_deal: owner=%1$s, item=%2$s, due_phrase=%3$s</string>
+    <string name="debug_extract_due">Due: %1$s, clock time %2$s. Fields from %3$s.</string>
+    <string name="debug_extract_latency">LLM %1$d ms. Total %2$d ms.</string>
+    <string name="debug_extract_llm_model">FunctionGemma model: %1$s</string>
 </resources>
