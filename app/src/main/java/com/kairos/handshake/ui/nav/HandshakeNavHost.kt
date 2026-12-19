@@ -43,6 +43,7 @@ fun HandshakeNavHost(container: AppContainer) {
         composable(Routes.TABLE) {
             TableScreen(
                 table = container.table,
+                settings = container.linkSettings,
                 myId = container.identity.deviceId,
                 onContinue = {
                     // From Home: go back to it. From first run: Home becomes the only screen.
@@ -70,6 +71,7 @@ fun HandshakeNavHost(container: AppContainer) {
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 versionName = container.versionName,
+                versionCode = container.versionCode,
                 onEnroll = { nav.navigate(Routes.ENROLL) },
                 onOpenDebug = { nav.navigate(Routes.DEBUG) },
                 onBack = back,

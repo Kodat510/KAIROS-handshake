@@ -10,7 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
 import android.os.IBinder
+import androidx.core.app.ServiceCompat
 import com.kairos.handshake.HandshakeApp
 import com.kairos.handshake.MainActivity
 import com.kairos.handshake.R
@@ -36,7 +38,7 @@ class ListenService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 pipeline.stop()
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -62,13 +64,19 @@ class ListenService : Service() {
 
     private fun goForeground(): Boolean {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
-        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        // connectedDevice needs a Nearby permission at runtime; without it the table link is off anyway.
-        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) {
-            types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        }
-        startForeground(NOTIFICATION_ID, notification(ListenStatus.LOADING), types)
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(ListenStatus.LOADING), serviceTypes())
         return true
+    }
+
+    /** Only the types the running Android version has: microphone from API 30, connectedDevice from API 29. */
+    private fun serviceTypes(): Int {
+        var types = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        // From API 31 connectedDevice needs a Nearby permission; without it the table link is off anyway.
+        val linkAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
+        if (linkAllowed) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        return types
     }
 
     private fun observe() {
@@ -77,7 +85,7 @@ class ListenService : Service() {
         scope.launch {
             pipeline.state.distinctUntilChangedBy { it.status }.collect { state ->
                 if (state.status == ListenStatus.IDLE) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    ServiceCompat.stopForeground(this@ListenService, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
                 } else {
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(state.status))

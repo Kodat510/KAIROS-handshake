@@ -1,3 +1,8 @@
+import com.android.build.api.variant.BuildConfigField
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -16,10 +21,11 @@ android {
 
     defaultConfig {
         applicationId = "com.kairos.handshake"
-        minSdk = 30
+        // Android 10: the test phones. Haptic compositions (API 30) fall back to waveforms below 30.
+        minSdk = 29
         targetSdk = 37
-        versionCode = 2
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.2.0"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -103,7 +109,21 @@ abstract class CopyModelsTask : DefaultTask() {
     }
 }
 
+// Build time on the Debug screen, so testers can tell which build each phone runs.
+// A ValueSource is read on every build, also when the configuration cache is reused.
+abstract class BuildTimeSource : ValueSource<String, ValueSourceParameters.None> {
+    override fun obtain(): String =
+        ZonedDateTime.now(ZoneId.of("Asia/Kolkata")).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm 'IST'"))
+}
+
 androidComponents {
+    val buildTime = providers.of(BuildTimeSource::class.java) {}
+    onVariants { variant ->
+        variant.buildConfigFields?.put(
+            "BUILD_TIME",
+            buildTime.map { BuildConfigField("String", "\"$it\"", "when this APK was built") },
+        )
+    }
     onVariants(selector().withBuildType("release")) { variant ->
         val task = tasks.register<CopyModelsTask>("copy${variant.name.replaceFirstChar { it.uppercase() }}Models") {
             models.from(rootProject.layout.projectDirectory.dir("models"))

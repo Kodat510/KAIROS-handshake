@@ -1,5 +1,7 @@
 package com.kairos.handshake.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,39 +26,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.Manifest
 import com.kairos.handshake.R
+import com.kairos.handshake.link.LinkSettings
 import com.kairos.handshake.link.Phase
+import com.kairos.handshake.link.RadioMode
 import com.kairos.handshake.link.TableSession
-import com.kairos.handshake.pair.LinkPermissions
+import com.kairos.handshake.pair.LinkReadiness
 import com.kairos.handshake.pair.QrScanner
 import com.kairos.handshake.pair.TableInvite
 import com.kairos.handshake.pair.qrBitmap
-import com.kairos.handshake.ui.theme.MonoSmall
 
 private const val QR_SIZE_PX = 720
-private const val JOIN_LOG_LINES = 6
+private const val JOIN_LOG_LINES = 12
 
 @Composable
-fun TableScreen(table: TableSession, myId: String, onContinue: () -> Unit) {
+fun TableScreen(table: TableSession, settings: LinkSettings, myId: String, onContinue: () -> Unit) {
     val state by table.state.collectAsStateWithLifecycle()
+    val radio by settings.radio.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val invalidCode = stringResource(R.string.table_scan_invalid)
     var scanning by rememberSaveable { mutableStateOf(false) }
-    var denied by rememberSaveable { mutableStateOf(false) }
-    var pendingJoin by rememberSaveable { mutableStateOf(false) }
+    var cameraDenied by rememberSaveable { mutableStateOf(false) }
 
-    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        val required = LinkPermissions.required() + if (pendingJoin) listOf(Manifest.permission.CAMERA) else emptyList()
-        denied = required.any { result[it] == false }
-        if (!denied) {
-            if (pendingJoin) scanning = true else table.startTable()
-        }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        cameraDenied = !granted
+        scanning = granted
     }
-    fun ask(join: Boolean) {
-        pendingJoin = join
-        val camera = if (join) listOf(Manifest.permission.CAMERA) else emptyList()
-        permissions.launch((LinkPermissions.required() + LinkPermissions.optional() + camera).toTypedArray())
+    fun join() {
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            scanning = true
+        } else {
+            camera.launch(Manifest.permission.CAMERA)
+        }
     }
 
     ScreenScaffold(title = stringResource(R.string.screen_table)) {
@@ -81,18 +82,24 @@ fun TableScreen(table: TableSession, myId: String, onContinue: () -> Unit) {
             }
 
             state.phase == Phase.IDLE -> {
+                val checks = rememberLinkReadiness(radio)
+                val ready = LinkReadiness.ready(checks)
                 Text(stringResource(R.string.table_intro), style = MaterialTheme.typography.bodyLarge)
+                ReadyChecklist(checks)
                 Text(
-                    stringResource(R.string.table_radio_hint),
+                    stringResource(R.string.table_radio_mode, stringResource(radioLabel(radio))),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (denied) {
-                    Text(stringResource(R.string.table_permissions_needed), color = MaterialTheme.colorScheme.error)
+                if (cameraDenied) {
+                    Text(stringResource(R.string.table_camera_needed), color = MaterialTheme.colorScheme.error)
                 }
-                PrimaryAction(stringResource(R.string.table_start)) { ask(join = false) }
-                SecondaryAction(stringResource(R.string.table_join)) { ask(join = true) }
+                PrimaryAction(stringResource(R.string.table_start), enabled = ready) { table.startTable() }
+                PrimaryAction(stringResource(R.string.table_join), enabled = ready) { join() }
                 SecondaryAction(stringResource(R.string.action_back), onContinue)
+                if (state.log.isNotEmpty()) {
+                    LinkLogView(stringResource(R.string.table_last_log), state.log, radio, JOIN_LOG_LINES)
+                }
             }
 
             else -> {
@@ -111,13 +118,6 @@ fun TableScreen(table: TableSession, myId: String, onContinue: () -> Unit) {
                     Phase.JOINING -> {
                         Text(stringResource(R.string.table_joining, state.hostName.orEmpty()))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
-                        Text(
-                            stringResource(R.string.table_radio_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        // What the link is doing, so a stuck join explains itself.
-                        state.log.take(JOIN_LOG_LINES).forEach { Text(it.text, style = MonoSmall) }
                     }
                     else -> Text(
                         stringResource(R.string.table_joined, state.hostName.orEmpty()),
@@ -132,7 +132,14 @@ fun TableScreen(table: TableSession, myId: String, onContinue: () -> Unit) {
                 SecondaryAction(
                     stringResource(if (state.phase == Phase.HOSTING) R.string.table_end else R.string.table_leave),
                 ) { table.leave() }
+                // What the link is doing, so a stuck join explains itself and can be pasted into a report.
+                LinkLogView(stringResource(R.string.table_log), state.log, radio, JOIN_LOG_LINES)
             }
         }
     }
+}
+
+fun radioLabel(mode: RadioMode): Int = when (mode) {
+    RadioMode.AUTO -> R.string.radio_auto
+    RadioMode.BLUETOOTH_ONLY -> R.string.radio_bluetooth_only
 }

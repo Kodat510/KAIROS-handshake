@@ -114,9 +114,11 @@ class TableSession(
 
     fun leave() {
         joinGeneration++
+        log("Left the table")
         link.stopAll()
         reset()
-        _state.value = TableState()
+        // The log stays, so a failed join can still be copied after leaving.
+        _state.value = TableState(log = _state.value.log)
     }
 
     /** Debug: one test message to one member, point to point. */
@@ -220,7 +222,7 @@ class TableSession(
         publishLinks()
     }
 
-    override fun onLinkError(what: String) = log(what)
+    override fun onLinkLog(what: String) = log(what)
 
     override fun onBytes(endpointId: String, bytes: ByteArray) {
         val message = MessageCodec.decode(bytes)
@@ -440,7 +442,7 @@ class TableSession(
         private const val RETRY_MS = 2_000L
         private const val SEARCH_RESTART_MS = 12_000L
         private const val NONCE_BYTES = 16
-        private const val MAX_LOG = 60
+        private const val MAX_LOG = 300
 
         fun typeOf(message: Message): String = when (message) {
             is Roster -> "ROSTER"

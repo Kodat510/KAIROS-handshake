@@ -14,6 +14,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -47,18 +50,21 @@ class FunctionGemma(
     private var engine: Engine? = null
     private var unload: Job? = null
 
-    val available: Boolean get() = model.isFile
+    private val _failure = MutableStateFlow<String?>(null)
+
+    /** Why the model could not run on this phone, or null. Extraction then uses the rules only. */
+    val failure: StateFlow<String?> = _failure.asStateFlow()
+
+    /** A native library that does not load on this Android version will not load later either. */
+    private var runtimeBroken = false
+
+    val available: Boolean get() = model.isFile && !runtimeBroken
 
     override suspend fun createDeal(sentence: String, rosterNames: List<String>): DealCall? = withContext(thread) {
-        if (!model.isFile) return@withContext null
+        if (!available) return@withContext null
         unload?.cancel()
         try {
-            val loaded = engine ?: Engine(
-                EngineConfig(modelPath = model.absolutePath, backend = Backend.CPU(), cacheDir = cacheDir.absolutePath),
-            ).also {
-                it.initialize()
-                engine = it
-            }
+            val loaded = engine ?: load()
             val config = ConversationConfig(
                 systemInstruction = Contents.of(instruction(rosterNames)),
                 tools = listOf(tool(DealTools())),
@@ -81,6 +87,22 @@ class FunctionGemma(
                 withContext(thread) { closeEngine() }
             }
         }
+    }
+
+    private fun load(): Engine = try {
+        Engine(EngineConfig(modelPath = model.absolutePath, backend = Backend.CPU(), cacheDir = cacheDir.absolutePath))
+            .also {
+                it.initialize()
+                engine = it
+                _failure.value = null
+            }
+    } catch (e: LinkageError) {
+        runtimeBroken = true
+        _failure.value = "${e::class.simpleName}: ${e.message}"
+        throw e
+    } catch (e: Exception) {
+        _failure.value = "${e::class.simpleName}: ${e.message}"
+        throw e
     }
 
     override fun close() {

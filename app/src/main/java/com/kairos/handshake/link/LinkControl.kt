@@ -21,5 +21,6 @@ interface LinkEvents {
     fun onConnectionFailed(endpointId: String)
     fun onDisconnected(endpointId: String)
     fun onBytes(endpointId: String, bytes: ByteArray)
-    fun onLinkError(what: String)
+    /** A line for the link log: every Nearby call result and callback, with its status code. */
+    fun onLinkLog(what: String)
 }

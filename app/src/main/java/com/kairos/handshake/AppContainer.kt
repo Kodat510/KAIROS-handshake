@@ -13,7 +13,11 @@ import com.kairos.handshake.extract.ExtractionFeed
 import com.kairos.handshake.extract.Extractor
 import com.kairos.handshake.extract.FunctionGemma
 import com.kairos.handshake.identity.IdentityStore
+import com.kairos.handshake.haptics.Haptics
+import com.kairos.handshake.link.LinkSettings
 import com.kairos.handshake.link.NearbyLink
+import com.kairos.handshake.link.Phase
+import com.kairos.handshake.link.RadioTest
 import com.kairos.handshake.link.RosterMember
 import com.kairos.handshake.link.TableSession
 import com.kairos.handshake.listen.ListenPipeline
@@ -37,15 +41,35 @@ class AppContainer(context: Context) {
 
     val identity = IdentityStore(appContext)
 
-    private val nearby = NearbyLink(appContext)
+    val linkSettings = LinkSettings(appContext)
+
+    private val nearby = NearbyLink(appContext) { linkSettings.radio.value }
+
+    private val schedule: (Long, () -> Unit) -> Unit = { delayMs, action -> mainHandler.postDelayed(action, delayMs) }
 
     val table = TableSession(
         link = nearby,
         signer = identity,
         identity = identity::local,
-        schedule = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
+        schedule = schedule,
         onRoster = ::saveContacts,
     ).also { nearby.events = it }
+
+    /** Plain Nearby between two phones, no table. Takes over the radio events while it runs. */
+    val radioTest = RadioTest(nearby, shortId = { identity.local().shortId }, schedule = schedule)
+
+    fun startRadioTest() {
+        if (table.state.value.phase != Phase.IDLE) return
+        nearby.events = radioTest
+        radioTest.start()
+    }
+
+    fun stopRadioTest() {
+        radioTest.stop()
+        nearby.events = table
+    }
+
+    val haptics = Haptics(appContext)
 
     val installer = ModelInstaller(appContext)
 
@@ -85,6 +109,8 @@ class AppContainer(context: Context) {
     val modelDir: File get() = ModelPaths.root(filesDir)
 
     val versionName: String = BuildConfig.VERSION_NAME
+
+    val versionCode: Int = BuildConfig.VERSION_CODE
 
     /** Every roster member is a trusted contact, for meet-again later. */
     private fun saveContacts(members: List<RosterMember>) {

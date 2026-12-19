@@ -28,7 +28,6 @@
     <string name="table_start">Start table</string>
     <string name="table_join">Join table</string>
     <string name="table_intro">One phone starts a table. Up to four others scan its code to join.</string>
-    <string name="table_radio_hint">Keep Bluetooth on. On Android 11 and 12, location must be on too.</string>
     <string name="table_scan_hint">Point the camera at the host\'s code</string>
     <string name="table_scan_invalid">That is not a Handshake table code</string>
     <string name="table_hosting">Ask the others to scan this code</string>
@@ -36,7 +35,36 @@
     <string name="table_joined">At %1$s\'s table</string>
     <string name="table_end">End table</string>
     <string name="table_leave">Leave table</string>
-    <string name="table_permissions_needed">Handshake needs Nearby devices permission to link phones.</string>
+    <string name="table_camera_needed">Handshake needs the camera to scan the table code.</string>
+    <string name="table_radio_mode">Radio mode: %1$s. Change it on the Debug screen.</string>
+    <string name="table_log">Link log</string>
+    <string name="table_last_log">Last link log</string>
+    <string name="log_copy">Copy log</string>
+    <string name="log_copied">Log copied</string>
+    <string name="radio_auto">Auto</string>
+    <string name="radio_bluetooth_only">Bluetooth only (low power)</string>
+    <string name="ready_title">Ready to link</string>
+    <string name="ready_ok">OK</string>
+    <string name="ready_needed">Needed</string>
+    <string name="ready_optional">Optional</string>
+    <string name="ready_fix">Fix</string>
+    <string name="ready_blocked">Fix the items marked Needed to start or join a table.</string>
+    <string name="ready_bluetooth">Bluetooth on</string>
+    <string name="ready_bluetooth_help">Phones find and link each other over Bluetooth.</string>
+    <string name="ready_wifi">Wi-Fi switched on</string>
+    <string name="ready_wifi_help">Only the Wi-Fi switch needs to be on. It does not need to be connected to any network, and airplane mode is fine. Not needed in Bluetooth only mode.</string>
+    <string name="ready_location_permission">Location permission</string>
+    <string name="ready_location_permission_help">Android 10 to 12 allow Bluetooth scanning only with this permission. Handshake never reads your location.</string>
+    <string name="ready_location_on">Location switched on</string>
+    <string name="ready_location_on_help">Turn on Location in quick settings. On Android 10 to 12 Bluetooth scanning needs it.</string>
+    <string name="ready_bt_permissions">Nearby devices permission</string>
+    <string name="ready_bt_permissions_help">Lets Handshake scan, advertise and connect over Bluetooth.</string>
+    <string name="ready_nearby_wifi">Nearby Wi-Fi devices permission</string>
+    <string name="ready_nearby_wifi_help">Lets Nearby use the Wi-Fi radio between phones, without joining a network.</string>
+    <string name="ready_local_network">Local network permission</string>
+    <string name="ready_local_network_help">Lets Nearby link phones over Wi-Fi. Not needed in Bluetooth only mode.</string>
+    <string name="ready_play">Google Play services</string>
+    <string name="ready_play_help">Nearby runs inside Google Play services. It must be installed, enabled and new enough.</string>
     <string name="table_qr_description">Table code</string>
     <string name="roster_title">At this table</string>
     <string name="roster_you">%1$s (you)</string>
@@ -50,7 +78,7 @@
         <item quantity="other">Offline. At a table with %1$d phones.</item>
     </plurals>
     <string name="home_empty">No open deals yet.</string>
-    <string name="settings_version">Version %1$s</string>
+    <string name="settings_version">Version %1$s (%2$d)</string>
     <string name="debug_unlocked">Debug screen unlocked</string>
 
     <string name="debug_identity">Me: %1$s, id %2$s, StrongBox %3$s</string>
@@ -126,4 +154,19 @@
     <string name="debug_extract_due">Due: %1$s, clock time %2$s. Fields from %3$s.</string>
     <string name="debug_extract_latency">LLM %1$d ms. Total %2$d ms.</string>
     <string name="debug_extract_llm_model">FunctionGemma model: %1$s</string>
+    <string name="debug_extract_llm_failed">FunctionGemma could not run on this phone: %1$s</string>
+    <string name="debug_extract_rules_only">Extraction uses the rules only on this phone.</string>
+    <string name="debug_build">Build %1$s (versionCode %2$d), built %3$s. Android %4$s (API %5$d).</string>
+    <string name="debug_radio">Radio</string>
+    <string name="debug_radio_applies">The mode applies the next time a table starts, is joined, or a radio test starts. Use the same mode on every phone.</string>
+    <string name="debug_radio_test_help">Radio test: plain Nearby between two phones, with no table, code or keys. Start it on two phones near each other.</string>
+    <string name="debug_radio_test_start">Start radio test</string>
+    <string name="debug_radio_test_stop">Stop radio test</string>
+    <string name="debug_radio_test_leave">Leave the table first.</string>
+    <string name="debug_radio_test_not_ready">Fix the Ready to link items on the Table screen first.</string>
+    <string name="debug_radio_test_status">Peer: %1$s. Connected: %2$s. Pongs: %3$d. Last round trip: %4$s ms.</string>
+    <string name="debug_radio_test_log">Radio test log</string>
+    <string name="debug_haptics">Haptics</string>
+    <string name="debug_haptics_primitives">Using haptic compositions.</string>
+    <string name="debug_haptics_waveform">Using waveform patterns (no haptic compositions on this phone).</string>
 </resources>
