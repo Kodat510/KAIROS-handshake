@@ -78,7 +78,7 @@ class IndicRulesTest {
 
     @Test fun splitTomorrowFromEnglishAsr() {
         val f = runBlocking { extractor.extract("I'll bring the motor driver to morrow", emptyList()).fields }!!
-        assertEquals("the motor driver", f.item)
+        assertEquals("bring the motor driver", f.item)
         assertEquals(now.toLocalDate().plusDays(1), f.due!!.at.toLocalDate())
     }
 

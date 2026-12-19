@@ -26,7 +26,7 @@ class ExtractorTest {
         val llm = FakeLlm(DealCall("me", "the motor driver", "tomorrow"))
         val fields = extract("I'll bring the motor driver tomorrow", llm).fields!!
         assertEquals(FieldSource.LLM, fields.source)
-        assertEquals("the motor driver", fields.item)
+        assertEquals("bring the motor driver", fields.item)
         assertEquals(17, fields.due!!.at.dayOfMonth)
     }
 
@@ -40,14 +40,14 @@ class ExtractorTest {
     @Test fun hallucinatedItemFallsBackToRules() {
         val fields = extract("I'll bring the motor driver tomorrow", FakeLlm(DealCall("me", "a pizza", "tomorrow"))).fields!!
         assertEquals(FieldSource.RULES, fields.source)
-        assertEquals("the motor driver", fields.item)
+        assertEquals("bring the motor driver", fields.item)
         assertEquals("tomorrow", fields.duePhrase)
     }
 
     @Test fun noLlmCallFallsBackToRules() {
         val fields = extract("I will send you the notes tonight", FakeLlm(null)).fields!!
         assertEquals(FieldSource.RULES, fields.source)
-        assertEquals("the notes", fields.item)
+        assertEquals("send the notes", fields.item)
         assertEquals(20, fields.due!!.at.hour)
     }
 
@@ -59,7 +59,7 @@ class ExtractorTest {
 
     @Test fun rosterNameIsNotPartOfTheItem() {
         val fields = extract("I'll send Priya the slides by Friday", FakeLlm(null)).fields!!
-        assertEquals("the slides", fields.item)
+        assertEquals("send the slides", fields.item)
         assertEquals(18, fields.due!!.at.dayOfMonth)
     }
 

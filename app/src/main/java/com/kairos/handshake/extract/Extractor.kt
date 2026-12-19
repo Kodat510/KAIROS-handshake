@@ -60,7 +60,7 @@ class Extractor(
         }
         val phrase = call.duePhrase.trim().takeIf { it.isNotEmpty() && text.contains(Text.normalize(it)) }
             ?: timePhrase(sentence)
-        return DealFields(owner, item, phrase, DateParser.parse(phrase, now()), FieldSource.LLM)
+        return DealFields(owner, withVerb(item, text), phrase, DateParser.parse(phrase, now()), FieldSource.LLM)
     }
 
     private fun fallback(sentence: String, rules: RuleResult, rosterNames: List<String>, lang: Lang = Lang.ENGLISH): DealFields? {
@@ -80,7 +80,18 @@ class Extractor(
         val item = cleanItem(raw, rosterNames, lang)
         if (item.isEmpty()) return null
         val due = listOfNotNull(IndicRules.timePhrase(text, lang), timePhrase(sentence)).joinToString(" ").ifEmpty { null }
-        return DealFields("me", item, due, DateParser.parse(due, now()), FieldSource.RULES)
+        return DealFields("me", if (rules.hinglish) item else withVerb(item, text), due, DateParser.parse(due, now()), FieldSource.RULES)
+    }
+
+    /**
+     * The card reads "Arun will bring the motor driver": puts back the action verb said just before the
+     * item ("send you the notes" gives "send the notes"), looking at most three words back.
+     */
+    private fun withVerb(item: String, text: String): String {
+        if (item.substringBefore(' ') in ACTION_VERBS) return item
+        val at = Text.phraseRegex(item).find(text)?.range?.first ?: return item
+        val verb = text.substring(0, at).trim().split(' ').takeLast(VERB_LOOKBACK).lastOrNull { it in ACTION_VERBS }
+        return if (verb == null) item else "$verb $item"
     }
 
     /** Drops time words, pronouns and names around the item: "you the notes tonight" becomes "the notes". */
@@ -106,6 +117,7 @@ class Extractor(
 
     private companion object {
         const val MAX_ITEM = 80
+        const val VERB_LOOKBACK = 3
         val ACTION_VERBS = setOf(
             "bring", "send", "get", "finish", "give", "do", "make", "share", "return", "pay", "buy", "fix",
             "email", "mail", "print", "fetch", "carry", "drop", "write", "complete", "submit", "lend",
