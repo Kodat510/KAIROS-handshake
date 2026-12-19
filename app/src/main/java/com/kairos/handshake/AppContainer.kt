@@ -19,6 +19,7 @@ import com.kairos.handshake.deal.ReceiverResolver
 import com.kairos.handshake.haptics.Pattern
 import com.kairos.handshake.link.DirectMessage
 import com.kairos.handshake.remind.Notifier
+import com.kairos.handshake.remind.ReminderScheduler
 import com.kairos.handshake.extract.ExtractionFeed
 import com.kairos.handshake.extract.Extractor
 import com.kairos.handshake.extract.FunctionGemma
@@ -175,10 +176,37 @@ class AppContainer(context: Context) {
                     )
                 }
             }
-            is DealEvent.Signed -> notifier.cancel(event.deal.id)
-            is DealEvent.Finished -> haptics.play(Pattern.DONE)
+            is DealEvent.Signed -> {
+                notifier.cancel(event.deal.id)
+                reminders.schedule(event.deal)
+            }
+            is DealEvent.Finished -> {
+                haptics.play(Pattern.DONE)
+                reminders.cancel(event.deal.id)
+                notifier.cancel("remind-${event.deal.id}")
+            }
+            is DealEvent.MeetAgain -> meetAgain(event)
         }
         _dealEvents.tryEmit(event)
+    }
+
+    val reminders by lazy { ReminderScheduler(appContext) }
+
+    private val lastMeetAgain = mutableMapOf<String, Long>()
+
+    /** "Priya is nearby. Motor driver due today." At most once per person every [MEET_AGAIN_GAP_MS]. */
+    private fun meetAgain(event: DealEvent.MeetAgain) {
+        val now = System.currentTimeMillis()
+        if (now - (lastMeetAgain[event.peerId] ?: 0L) < MEET_AGAIN_GAP_MS) return
+        lastMeetAgain[event.peerId] = now
+        val first = event.deals.minBy { it.dueIso ?: "~" }
+        val more = event.deals.size - 1
+        val text = if (more > 0) appContext.getString(R.string.meet_again_more, first.item, more) else first.item
+        notifier.show(
+            Notifier.CHANNEL_REMIND, "meet-${event.peerId}",
+            appContext.getString(R.string.meet_again_title, nameOf(event.peerId)), text, first.id,
+        )
+        haptics.play(Pattern.REMIND)
     }
 
     /** A card to open, from a notification tap. The nav host clears it once shown. */
@@ -228,6 +256,7 @@ class AppContainer(context: Context) {
 
     private companion object {
         const val SHORT_ID = 6
+        const val MEET_AGAIN_GAP_MS = 3 * 60 * 60 * 1000L
     }
 
     /** Every roster member is a trusted contact, for meet-again later. */

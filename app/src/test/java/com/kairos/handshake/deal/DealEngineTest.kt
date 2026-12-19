@@ -153,4 +153,20 @@ class DealEngineTest {
         arun.engine.onLinked(priya.id)
         assertEquals(DealStatus.DONE, arun.db.getValue(id).status)
     }
+
+    @Test fun meetAgainOnlyForDealsOpenOnBothPhonesAndOnlyBetweenTheTwo() {
+        propose()
+        val id = dealId()
+        arun.engine.yes(id)
+        priya.engine.yes(id)
+        arun.engine.onLinked(priya.id)
+        val seen = priya.events.filterIsInstance<DealEvent.MeetAgain>().single()
+        assertEquals(arun.id, seen.peerId)
+        assertEquals(listOf(id), seen.deals.map { it.id })
+        assertTrue(chitra.received.isEmpty())
+        priya.engine.markDone(id)
+        priya.events.clear()
+        arun.engine.onLinked(priya.id)
+        assertTrue(priya.events.none { it is DealEvent.MeetAgain })
+    }
 }

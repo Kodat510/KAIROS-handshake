@@ -250,4 +250,10 @@
     <string name="channel_deals">Deals</string>
     <string name="channel_remind">Reminders</string>
     <string name="notify_deal_title">Deal with %1$s?</string>
+    <string name="remind_you">You said you will: %1$s (for %2$s)</string>
+    <string name="remind_them">%1$s said they will: %2$s</string>
+    <string name="remind_in_hour">Due in an hour.</string>
+    <string name="remind_now">Due now.</string>
+    <string name="meet_again_title">%1$s is nearby</string>
+    <string name="meet_again_more">%1$s, and %2$d more open</string>
 </resources>

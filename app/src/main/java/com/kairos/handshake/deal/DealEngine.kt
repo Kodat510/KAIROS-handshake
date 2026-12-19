@@ -51,6 +51,9 @@ sealed interface DealEvent {
     data class Arrived(val card: Card, val fromPeer: Boolean) : DealEvent
     data class Signed(val deal: Deal) : DealEvent
     data class Finished(val deal: Deal) : DealEvent
+
+    /** The other person's phone linked and we both still have these deals open. */
+    data class MeetAgain(val peerId: String, val deals: List<Deal>) : DealEvent
 }
 
 /** What the engine needs from the rest of the app. */
@@ -258,9 +261,14 @@ class DealEngine(
         }
     }
 
-    /** The peer still lists [Ping.openDealIds] as open: resend Done for any we finished while apart. */
+    /**
+     * The peer still lists [Ping.openDealIds] as open: resend Done for any we finished while apart, and
+     * report the deals still open on both phones (meet-again).
+     */
     private fun onPing(from: String, ping: Ping) {
         scope.launch {
+            val bothOpen = port.openDealsWith(from).filter { it.status == DealStatus.SIGNED && it.id in ping.openDealIds }
+            if (bothOpen.isNotEmpty()) port.event(DealEvent.MeetAgain(from, bothOpen))
             ping.openDealIds.forEach { id ->
                 val deal = port.load(id) ?: return@forEach
                 val sig = deal.doneSig
