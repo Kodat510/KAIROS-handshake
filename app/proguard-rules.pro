@@ -8,6 +8,10 @@
 -keepclassmembers class * {
     @com.google.ai.edge.litertlm.Tool *;
 }
+# Our tool set is read with Kotlin reflection: keep its names, parameter names and annotations.
+-keep class com.kairos.handshake.extract.DealTools { *; }
+-keep class kotlin.Metadata { *; }
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault,Signature
 
 # MediaPipe and ML Kit (M6 photo labeling): native graph and model classes looked up by name.
 -keep class com.google.mediapipe.** { *; }

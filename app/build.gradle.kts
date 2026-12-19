@@ -135,6 +135,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     // sherpa-onnx has no Maven artifact: scripts/fetch_libs.sh downloads the release AAR into app/libs/.
     implementation(files("libs/sherpa-onnx-2.0.4.aar"))
+    implementation(libs.litertlm.android)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

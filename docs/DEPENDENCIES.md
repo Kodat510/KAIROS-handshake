@@ -68,7 +68,7 @@ Then `implementation(files("libs/sherpa-onnx-2.0.4.aar"))`. The AAR is 58 MB wit
 |---|---|---|
 | LiteRT-LM | `com.google.ai.edge.litertlm:litertlm-android:0.21.0` (Google Maven) | https://github.com/google-ai-edge/LiteRT-LM/blob/main/docs/api/kotlin/getting_started.md |
 
-API: `Engine(EngineConfig(modelPath, backend = Backend.CPU()))`, `engine.initialize()` off the main thread, `engine.createConversation(ConversationConfig(tools = listOf(tool(DealTools())), automaticToolCalling = false))`, then read `message.toolCalls`. Tools are a `ToolSet` class with `@Tool` and `@ToolParam`. GPU backend needs `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` and `libvndksupport.so` in the manifest.
+API as used (checked against the 0.21.0 AAR with `javap`): `Engine(EngineConfig(modelPath = ..., backend = Backend.CPU(), cacheDir = ...))`, `engine.initialize()` off the main thread, `engine.createConversation(ConversationConfig(systemInstruction = Contents.of(...), tools = listOf(tool(DealTools())), samplerConfig = SamplerConfig(topK = 1, topP = 1.0, temperature = 0.0, seed = 0), automaticToolCalling = false))`, then `conversation.sendMessage(text).toolCalls` (each `ToolCall` has `name` and `arguments`). Tools are a `ToolSet` class with `@Tool(description)` and `@ToolParam(description)`, read with kotlin-reflect (a transitive dependency); method names become snake case (`createDeal` is `create_deal`). R8 keeps `DealTools` and Kotlin metadata (`app/proguard-rules.pro`). It adds no INTERNET permission. GPU backend (not used) would need `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` and `libvndksupport.so` in the manifest.
 
 ## Photo (M6)
 
