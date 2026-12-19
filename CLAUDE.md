@@ -23,7 +23,8 @@ Hard product rules:
 - We must submit five links: an installable APK, a demo video, a 60 to 120 s team video, this repo, a pitch deck.
 - Round 2 scoring: technical merit and feasibility 35, innovation 20, business viability 20, phone readiness 15, team video 10. A narrow app that works beats a wide app that half works.
 - Rules: all code written in the hackathon window (this repo starts Dec 18, 2026). Credit every open source library and model in README.md. No personal accounts or personal data in the app. Use demo names only (Arun, Priya). No iQOO or vivo names, logos or device images anywhere in the app.
-- Team: Adithya (lead: models, testing, haptics, assets) and Dharma Teja (app core).
+- Team: Adithya Kunchinadka (team lead, UI/UX, pitch, business), Dharma Teja Koppada (Android app), Vishal Dinesh (on-device AI and testing).
+- Test phones run Android 10 (API 29). Everything must work there and on newer versions.
 
 ## 3. Scope
 
@@ -40,8 +41,12 @@ Should have (do after must-haves work end to end):
 8. Attach a photo of the item, labelled on device.
 9. Meet-again reminder: when the other phone is nearby and a deal is open, both phones notify.
 10. Hindi and Hinglish ("kal la dunga" makes a card, "dekhta hoon" does not).
+11. "Add to calendar" on each card with `Intent.ACTION_INSERT` (no permission, no account).
+12. Tamil and Kannada: IndicConformer packs imported from phone storage (no internet), chosen per owner in a language setting. Promise and time word rules for Tamil, Tanglish, Kannada and Kanglish, native script and Roman letters, kept as data in one Kotlin file marked "to be checked by a native speaker", with unit tests. Tamil and Kannada cards use the rules and the date parser, not FunctionGemma.
 
-Not now: Tamil, automatic language detection, deals with more than two parties, "need more time", cloud sync, iOS.
+Stretch (only if all of the above work): thumbs up to accept a card with the MediaPipe gesture recognizer; camera on only while a card is showing, frames never saved.
+
+Not now: automatic language detection, deals with more than two parties, "need more time", cloud sync, iOS.
 
 ## 4. Tech stack
 
@@ -52,26 +57,28 @@ Use the latest stable versions. Check official docs before adding a dependency. 
 | Language, UI | Kotlin, Jetpack Compose, Material 3, single activity, Navigation Compose |
 | DI | Manual (one `AppContainer`), no Hilt, to keep build fast |
 | Async | Kotlin coroutines and Flow |
-| Phone to phone | Google Nearby Connections (`play-services-nearby`), `Strategy.P2P_CLUSTER` (a table of up to 5 phones, full mesh) |
+| Phone to phone | Google Nearby Connections (`play-services-nearby`), `Strategy.P2P_CLUSTER` (a table of up to 5 phones, full mesh). Every call uses `ConnectionType.NON_DISRUPTIVE` (Nearby never drops or changes the phone's Wi-Fi network; `setDisruptiveUpgrade` is deprecated). Debug setting "Radio": Auto (default) or Bluetooth only, which adds `setLowPower(true)` to advertising, discovery and connection (BLE only, no Wi-Fi upgrade). The public API has no other switch to turn off upgrades |
 | Messages and QR payload | kotlinx-serialization JSON (`org.jetbrains.kotlin.plugin.serialization` + `kotlinx-serialization-json`). Canonical bytes for signing are NOT serializer output: they are built explicitly (section 7) |
 | QR | ZXing core to draw and to decode the QR, with CameraX preview and ImageAnalysis frames. Not ML Kit barcode: it pulls `transport-backend-cct` (Google usage telemetry), which merges the INTERNET permission |
 | Audio capture | `AudioRecord`, 16 kHz mono PCM 16-bit, `VOICE_RECOGNITION` source |
 | Voice activity | Silero VAD through sherpa-onnx |
 | Speech to text | sherpa-onnx offline ASR, AAR v2.0.4 from the GitHub release (no Maven artifact exists), `abiFilters` arm64-v8a only. English: `sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8` (NeMo CTC), compared in M2 against `sherpa-onnx-moonshine-base-en-quantized-2026-02-27`. Hindi: IndicConformer `hi/model.int8.onnx` + shared root `tokens.txt` (huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx; repo tagged Apache-2.0, underlying AI4Bharat model MIT, credit both) |
-| Fallback speech to text | `SpeechRecognizer.createOnDeviceSpeechRecognizer` (API 31+), behind a setting |
+| Fallback speech to text | `SpeechRecognizer.createOnDeviceSpeechRecognizer` (API 31+, so not on the Android 10 test phones), behind a setting |
 | Owner voice | sherpa-onnx speaker embedding extractor with `wespeaker_en_voxceleb_resnet34_LM.onnx` (26.5 MB; the 3D-Speaker default in sherpa's examples is trained on Chinese); cosine similarity against an enrolled average |
 | Promise filter | Kotlin rules (section 7) |
-| Field extraction | FunctionGemma 270M in LiteRT-LM format (`model.litertlm`, 297 MB, huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM: a third-party conversion of google/functiongemma-270m-it, Gemma licence; Google publishes no official LiteRT-LM build) through `com.google.ai.edge.litertlm:litertlm-android`, one tool `create_deal`. Fallback: rules only |
+| Field extraction | FunctionGemma 270M in LiteRT-LM format (`model.litertlm`, 297 MB, huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM: a third-party conversion of google/functiongemma-270m-it, Gemma licence; Google publishes no official LiteRT-LM build) through `com.google.ai.edge.litertlm:litertlm-android`, one tool `create_deal`. Fallback: rules only. Its AARs declare minSdk 24 and its native libraries target API 24 to 26, so it runs on Android 10; if the runtime fails to load on a phone, that phone uses the rules only and the Debug screen says why |
 | Dates | Own small Kotlin parser (section 7) |
 | Photo | CameraX ImageCapture plus ML Kit image labeling, bundled model. Open issue for M6: ML Kit's common module merges INTERNET through its telemetry transport; decide before M6 (exclude the transport if labeling still works, or another on-device labeler) |
-| Haptics | `VibrationEffect.Composition`, checked with `Vibrator.areAllPrimitivesSupported`, waveform fallback |
+| Haptics | `VibrationEffect.Composition` on API 30+, checked with `Vibrator.areAllPrimitivesSupported`; waveform patterns with the same rhythm on API 29 or when a primitive is missing |
 | Keys and signing | Android Keystore EC P-256, `SHA256withECDSA`, StrongBox when available |
 | Storage | Room. Database key wrapped by a Keystore key (SQLCipher if it is quick, else plain Room for Round 2 and note it) |
-| Background | Foreground service with types `microphone` and `connectedDevice`; WorkManager and AlarmManager for reminders |
+| Background | Foreground service started with `ServiceCompat.startForeground`, passing `microphone` (API 30+) and `connectedDevice` (API 29+) only where the running Android has them; WorkManager and AlarmManager for reminders |
 | Biometric | `androidx.biometric` to open the app (optional, last) |
+| Calendar | `Intent.ACTION_INSERT` on `CalendarContract.Events`: the phone's calendar app saves it, no permission, no account |
+| Gesture (stretch) | MediaPipe gesture recognizer, approved for the stretch item only; check it adds no INTERNET before use |
 | Build | Gradle Kotlin DSL, version catalog. AGP 9 built-in Kotlin (do not apply `org.jetbrains.kotlin.android`), Kotlin 2.5 (LiteRT-LM needs 2.3+), KSP for Room, JDK 21. GitHub Actions builds a debug APK on every push (release APK in M7) |
 
-SDK levels: `minSdk 30` (needed for haptic compositions), `targetSdk 37`, `compileSdk 37.2` (Compose 1.13 needs 37.1+; set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`). Exact versions and sources for every dependency: `docs/DEPENDENCIES.md`.
+SDK levels: `minSdk 29` (Android 10 test phones; every dependency AAR declares minSdk 24 or lower and every native library targets API 27 or lower, checked Dec 19), `targetSdk 37`, `compileSdk 37.2` (Compose 1.13 needs 37.1+; set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`). Exact versions and sources for every dependency: `docs/DEPENDENCIES.md`.
 
 Package name: `com.kairos.handshake`. App name: "Handshake".
 
@@ -81,7 +88,7 @@ Manifest notes (from the Nearby Connections get-started page, for targetSdk 37):
 - `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`) on API 31+; `NEARBY_WIFI_DEVICES` (`neverForLocation`) on API 33+.
 - `ACCESS_LOCAL_NETWORK` (API 37+, needed when targeting 37 for Wi-Fi LAN).
 - `ACCESS_WIFI_STATE` and `CHANGE_WIFI_STATE` on every API level, with no `maxSdkVersion`: current Play services Nearby fails with `MISSING_PERMISSION_ACCESS_WIFI_STATE` (8032) on Android 13+ without them (seen on a real phone). Both are normal install-time permissions.
-- On Android 11 and 12 Nearby needs `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (`maxSdkVersion="32"`) and `BLUETOOTH`, `BLUETOOTH_ADMIN` (`maxSdkVersion="30"`). Location is never used for anything else.
+- On Android 10 to 12 Nearby needs `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (`maxSdkVersion="32"`), granted at runtime, with Location switched on, and `BLUETOOTH`, `BLUETOOTH_ADMIN` (`maxSdkVersion="30"`). Location is never used for anything else.
 - All the above are runtime permissions where dangerous; Nearby refuses to advertise or discover until they are granted.
 - LiteRT-LM GPU backend (if used): `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` and `libvndksupport.so`, inside `<application>`.
 
@@ -107,8 +114,8 @@ app/src/main/java/com/kairos/handshake/
   MainActivity.kt
   ui/                      screens: Onboarding, Enroll, Table (start or join), Home, Listen, DealCard, Settings, Debug
   identity/                device id, display name, Keystore key pair, public key export, Crypto (verify, HMAC)
-  pair/                    TableInvite (QR payload), QR encode and decode (ZXing) with CameraX, link permissions
-  link/                    Messages + MessageCodec, Router (broadcast vs point to point), Transport, NearbyTransport, TableSession (join, roster, member auth)
+  pair/                    TableInvite (QR payload), QR encode and decode (ZXing) with CameraX, LinkReadiness (Ready to link checks)
+  link/                    Messages + MessageCodec, Router (broadcast vs point to point), Transport, NearbyLink, LinkSettings (radio mode), LinkLog, TableSession (join, roster, member auth), RadioTest
   audio/                   AudioCapture, Vad, SpeakerCheck, Asr (sherpa and android impls)
   extract/                 PromiseRules, DateParser, LlmExtractor, Extractor (rules first, then LLM)
   deal/                    Deal model, canonical bytes, Signer, Verifier, DealRepository
@@ -138,6 +145,9 @@ Rules:
 4. The host then broadcasts `ROSTER {sessionId, members: [{id, name, pub}]}` to everyone. Members accept a roster only from the authenticated host. No pairwise QR scanning is needed.
 5. Members connect to each other directly (full mesh): for each pair of non-host members, the one with the smaller id requests the connection. Both sides send `AUTH {id, nonce}` and answer with `AUTH_PROOF {sig}` over "HS-AUTH|sessionId|peerNonce|ownId"; each side verifies against the roster key. Only authenticated links carry messages; unauthenticated connections are dropped after 15 s.
 6. Every roster member is saved as a trusted contact, for meet-again later.
+7. Before Start table and Join table, the Table screen shows "Ready to link" with a Fix button per item and blocks both buttons until the required items pass: Bluetooth on; Wi-Fi switched on (not connected to any network; required in Auto only); on Android 10 to 12 fine location granted and Location on; on 12+ Bluetooth scan, advertise and connect; on 13+ Nearby Wi-Fi devices; on 17 Local network (Auto only); Google Play services present and new enough.
+8. The link log records every Nearby call result and callback with its status code name and a timestamp, and survives Leave. The Table and Debug screens have "Copy log", with the build, Android version, phone model and radio mode at the top.
+9. Debug "Radio test": plain Nearby advertise, discover and connect between two phones (`RT.<short id>`), with test pings and round trip time, no table session. It separates radio problems from session bugs.
 
 **Who gets what (link rules)**
 - Broadcast to all phones in the table: only `ROSTER` and `SPEAKING {startMs, endMs, rms, ownerMatched}`. Never text, never audio, never deal content.
@@ -221,9 +231,10 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - **M1 Identity, table, link:** keys, Start table and Join table with QR, HMAC join and signed member auth, roster, broadcast vs point-to-point router with unit test. Debug screen shows the roster, sends a test message to one chosen member and a SPEAKING ping to all.
 - **M2 Audio:** AudioCapture, VAD, enrollment, speaker check, English ASR, all visible live on the Debug screen. Quiet-room test: three people, each phone should keep only its owner (SPEAKING overlap rule).
 - **M3 Extract:** PromiseRules with unit tests, DateParser with unit tests, FunctionGemma `create_deal`, fallback path. Debug screen shows the decision for each sentence.
+- **M3.5 Android 10 and link:** minSdk 29, waveform haptics below API 30, `ServiceCompat` foreground start, Nearby `NON_DISRUPTIVE` with a Bluetooth only mode, Ready to link checks, link log with status codes and Copy log, Radio test, build info on Debug. Gate for M4: on 3 Android 10 phones in airplane mode the table forms and an A to B test message never reaches C.
 - **M4 Deal:** DRAFT, FIX, TAP, signing, verifying, Room, DealCard UI, DEAL haptic. End to end: spoken promise to signed card on the two phones in the deal, nothing on the third. Receiver resolution and "To whom?".
-- **M5 Remind and done:** reminders, DONE flow, meet-again, REMIND and DONE haptics.
-- **M6 Should-haves:** photo attach, Hindi model, settings for language.
+- **M5 Remind and done:** reminders, DONE flow, meet-again (only the two people in the deal), REMIND and DONE haptics, then "Add to calendar" on each card.
+- **M6 Languages and should-haves:** Hindi, Tamil and Kannada packs with a per-owner language setting and import from phone storage, Tamil/Tanglish/Kannada/Kanglish rules, photo attach. Stretch: thumbs up to accept.
 - **M7 Release:** release APK with models bundled, GitHub release, README with test numbers, screenshots, credits.
 
 ## 11. Testing
@@ -231,6 +242,7 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - Unit tests: PromiseRules, DateParser, canonical bytes, sign and verify, HMAC join, message codec, Router (deal messages reach one endpoint only), receiver resolution, SPEAKING overlap rule.
 - `docs/TEST_RESULTS.md`: 50 promises and 50 ordinary sentences, quiet room and canteen. Record correct cards, missed promises, false cards, wrong speaker, average seconds from end of sentence to card. Report real numbers only.
 - Before each milestone hand-off: `./gradlew lint test assembleDebug` must pass.
+- Phone tests run on Android 10 phones in airplane mode with Bluetooth on, Wi-Fi switched on but not connected, and Location on, in both radio modes. Confirm the build on each phone first: Debug shows versionName, versionCode and build time.
 
 ## 12. Working rules for the agent
 
@@ -247,7 +259,7 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - Conventional commit messages (`feat:`, `fix:`, `chore:`, `docs:`, `test:`), short and specific.
 - Markdown files allowed: README.md, CLAUDE.md, docs/DEPENDENCIES.md, and docs/TEST_RESULTS.md (M7). No other .md files: no notes, plans, summaries or changelogs. Progress goes in commit messages.
 - No duplicate, backup, temp or unused files (no `*_old`, `*_v2`, copies, `.bak`, scratch). Delete dead code instead of commenting it out.
-- README reads like a real product repo: what it is, demo (GIF placeholder), features, how it works (one Mermaid diagram), tech stack, build and install, model download, privacy, open source credits with licences, team (Adithya Kunchinadka, Dharma Teja Koppada). Update it every milestone.
+- README reads like a real product repo: what it is, demo (GIF placeholder), features, how it works (one Mermaid diagram), tech stack, build and install, model download, privacy, open source credits with licences, team (Adithya Kunchinadka, Dharma Teja Koppada, Vishal Dinesh). Update it every milestone.
 - LICENSE: Apache-2.0.
 - `.gitignore` covers `models/`, keystores, `local.properties`, build outputs and `.claude/settings.local.json`.
 - Commit after each working step with a clear message. Never rewrite history.

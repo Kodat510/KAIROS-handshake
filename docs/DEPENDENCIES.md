@@ -17,7 +17,24 @@ M0 only uses the "Build and core" group. The rest are added in the milestone nam
 | KSP (for Room) | `com.google.devtools.ksp` 2.3.16 (KSP 2.3+ is not tied to a Kotlin version) | https://developer.android.com/build/migrate-to-ksp |
 | compileSdk | 37.2, set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`. Compose 1.13 (BOM 2026.12.00) needs 37.1 or newer | SDK manager `repository2-3.xml`, Gradle error from Compose AAR metadata |
 | targetSdk | 37 (latest stable; 38 is still beta; AGP 9.5 supports up to 37) | same |
-| minSdk | 30 | CLAUDE.md section 4 |
+| minSdk | 29 (Android 10 test phones) | CLAUDE.md section 4; minimum SDK of every dependency checked below |
+
+### Minimum SDK check (Dec 19, 2026)
+
+Read from each AAR's `AndroidManifest.xml` and from the Android note (`NT_VERSION`) of each native library in the release APK:
+
+| Dependency | AAR minSdk | Native libraries |
+|---|---|---|
+| LiteRT-LM 0.21.0 (+ `litert-api`, `litert-gpu`, `litert-ynnpack` 2.5.0) | 24 | `liblitertlm_jni.so` API 26, `libLiteRt.so` and accelerators API 24 |
+| sherpa-onnx 2.0.4 | 21 | `libsherpa-onnx-*.so` API 21, `libonnxruntime.so` API 27 |
+| Compose BOM 2026.12.00 (ui, material3) | 24 | `libandroidx.graphics.path.so` API 23 |
+| CameraX 1.7.0 | 24 | `libimage_processing_util_jni.so`, `libsurface_util_jni.so` API 24 |
+| Nearby `play-services-nearby` 19.5.1 | 24 | none |
+| Room 2.8.5 | 23 | none |
+| Activity, Lifecycle, Navigation, Core | 23 to 24 | none |
+| ML Kit image labeling | not a dependency yet (M6) | |
+
+All native libraries use only the `LIBC` and `LIBC_N` symbol versions, so none needs more than API 29. None of these needs a higher API than 29.
 
 Why Kotlin 2.5.0 and not the 2.2.10 that AGP 9.5 bundles: LiteRT-LM 0.17 and newer need Kotlin 2.3 or newer (LiteRT-LM getting started doc). Putting the 2.5.0 Compose plugin on the build classpath makes AGP use KGP 2.5.0.
 
@@ -46,7 +63,14 @@ Why Kotlin 2.5.0 and not the 2.2.10 that AGP 9.5 bundles: LiteRT-LM 0.17 and new
 
 Not used: ML Kit barcode scanning (`com.google.mlkit:barcode-scanning:17.3.0`). Its dependency `com.google.android.datatransport:transport-backend-cct:2.3.3` (usage telemetry) merges `android.permission.INTERNET`, found by `scripts/check_no_internet.sh`. ZXing decodes the QR instead.
 
-The Nearby manifest permissions are listed in the official get-started page and copied into `AndroidManifest.xml`. With targetSdk 37 the list includes `ACCESS_LOCAL_NETWORK` (API 37+). It also includes location permissions limited to API 32 and below, because Nearby needs them on Android 11 and 12.
+The Nearby manifest permissions are listed in the official get-started page and copied into `AndroidManifest.xml`. With targetSdk 37 the list includes `ACCESS_LOCAL_NETWORK` (API 37+). It also includes location permissions limited to API 32 and below, because Nearby needs them on Android 10 to 12 (with Location switched on). `ACCESS_WIFI_STATE` and `CHANGE_WIFI_STATE` are requested on every API level: without them current Play services Nearby fails with `MISSING_PERMISSION_ACCESS_WIFI_STATE` (8032).
+
+Options as used, checked with `javap` on `play-services-nearby-19.5.1.aar`:
+- `AdvertisingOptions.Builder`: `setStrategy`, `setConnectionType(int)`, `setLowPower(boolean)`; `setDisruptiveUpgrade` is `@Deprecated` (replaced by `setConnectionType`).
+- `DiscoveryOptions.Builder`: `setStrategy`, `setLowPower(boolean)`.
+- `ConnectionOptions.Builder`: `setConnectionType(int)`, `setLowPower(boolean)`; passed to `requestConnection(name, endpointId, callback, options)`.
+- `ConnectionType`: `BALANCED`, `DISRUPTIVE`, `NON_DISRUPTIVE`. We always pass `NON_DISRUPTIVE`. There is no public method to pick mediums or turn off bandwidth upgrades except `setLowPower(true)` (low-power mediums such as BLE only), used in the Bluetooth only radio mode.
+- Play services check: `GoogleApiAvailability.isGooglePlayServicesAvailable` from `play-services-base` (already on the classpath through Nearby and LiteRT-LM).
 
 ## Audio (M2, M6)
 

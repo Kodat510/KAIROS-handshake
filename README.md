@@ -6,7 +6,7 @@ Handshake is an offline Android app for people sitting at the same table. When s
 
 Everything runs on the phones, in airplane mode with only Bluetooth and Wi-Fi on. There is no server, no account and no internet permission. Audio and transcripts are never saved, and each phone only listens to its own owner's voice.
 
-**Status:** in active development. Done: app shell, table linking over Nearby with signed join, on-device voice pipeline (voice enrollment, owner-only speech, English speech to text), promise detection and field extraction (rules, date parser, FunctionGemma `create_deal`). Next: deal cards signed on both phones.
+**Status:** in active development. Done: app shell, table linking over Nearby with signed join, on-device voice pipeline (voice enrollment, owner-only speech, English speech to text), promise detection and field extraction (rules, date parser, FunctionGemma `create_deal`), Android 10 support and a link readiness check. Next: deal cards signed on both phones.
 
 ## Demo
 
@@ -21,7 +21,9 @@ Everything runs on the phones, in airplane mode with only Bluetooth and Wi-Fi on
 - **Two signatures or nothing.** A deal is saved only when both people tap Yes and both signatures verify.
 - **Private by routing.** Deal content travels only between the two phones in the deal. Other phones at the table never receive it.
 - **Reminders with their own feel.** Distinct haptics for a new deal, a reminder and a finished deal.
-- **Works in airplane mode.** Nothing ever leaves the table.
+- **Works in airplane mode.** Nothing ever leaves the table. Nearby never joins or drops a Wi-Fi network, and a Bluetooth only mode keeps the link on Bluetooth Low Energy.
+- **Ready to link.** Before a table starts, the app checks Bluetooth, Wi-Fi radio, location (Android 10 to 12), permissions and Google Play services, with a fix button for each.
+- **Runs on Android 10 and newer.**
 
 ## How it works
 
@@ -55,13 +57,14 @@ flowchart LR
 | Layer | Choice |
 |---|---|
 | App | Kotlin, Jetpack Compose, Material 3, Navigation Compose, coroutines and Flow |
-| Phone to phone | Google Nearby Connections, `P2P_CLUSTER` |
+| Phone to phone | Google Nearby Connections, `P2P_CLUSTER`, non-disruptive connections, optional Bluetooth Low Energy only mode |
 | Messages | kotlinx-serialization JSON; signatures over explicitly built canonical bytes |
 | Keys | Android Keystore EC P-256, `SHA256withECDSA`, StrongBox when available |
 | QR | ZXing (draw and decode) with CameraX |
 | Voice | sherpa-onnx: Silero VAD, WeSpeaker speaker embeddings, NeMo Parakeet English ASR, IndicConformer Hindi ASR |
 | Extraction | FunctionGemma 270M on LiteRT-LM, one `create_deal` tool |
 | Storage | Room |
+| Haptics | Haptic compositions on Android 11+, matching waveforms on Android 10 |
 | Build | Gradle Kotlin DSL, version catalog, AGP 9, Kotlin 2.5, JDK 21 |
 
 Exact versions and where they come from: [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md).
@@ -76,7 +79,7 @@ scripts/fetch_libs.sh                   # sherpa-onnx AAR (no Maven artifact), c
 ./gradlew lint test assembleDebug
 scripts/check_no_internet.sh            # fails if the APK requests INTERNET
 
-# Install on every phone at the table (Android 11 or newer)
+# Install on every phone at the table (Android 10 or newer)
 adb devices
 adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -95,6 +98,8 @@ Debug builds read models from the app's private files folder. After installing, 
 ```bash
 scripts/push_models.sh -s <serial>
 ```
+
+To check which build a phone runs, open Settings and look at the version line (`0.2.0 (3)` is versionName and versionCode), or tap it five times to open Debug, whose first line also shows the build time.
 
 Release builds (`./gradlew assembleRelease`) bundle the `models/` folder into the APK and copy it into app storage once, on first launch. Release signing reads `HANDSHAKE_RELEASE_*` properties from `~/.gradle/gradle.properties`; without them the release APK is built unsigned.
 
@@ -126,8 +131,9 @@ Release builds (`./gradlew assembleRelease`) bundle the `models/` folder into th
 
 ## Team
 
-- **Adithya Kunchinadka**: models, testing, haptics, assets
-- **Dharma Teja Koppada**: app core
+- **Adithya Kunchinadka**: team lead, UI/UX, pitch, business
+- **Dharma Teja Koppada**: Android app
+- **Vishal Dinesh**: on-device AI and testing
 
 ## License
 
