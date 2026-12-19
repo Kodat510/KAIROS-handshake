@@ -1,7 +1,11 @@
 package com.kairos.handshake.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kairos.handshake.deal.DealEvent
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -12,6 +16,7 @@ import com.kairos.handshake.ui.screens.EnrollScreen
 import com.kairos.handshake.ui.screens.HomeScreen
 import com.kairos.handshake.ui.screens.ListenScreen
 import com.kairos.handshake.ui.screens.OnboardingScreen
+import com.kairos.handshake.ui.screens.PacksScreen
 import com.kairos.handshake.ui.screens.SettingsScreen
 import com.kairos.handshake.ui.screens.SetupScreen
 import com.kairos.handshake.ui.screens.TableScreen
@@ -20,13 +25,37 @@ import com.kairos.handshake.ui.screens.TableScreen
 fun HandshakeNavHost(container: AppContainer) {
     val nav = rememberNavController()
     val back: () -> Unit = { nav.popBackStack() }
-    val firstScreen = { if (container.identity.hasIdentity) Routes.HOME else Routes.ONBOARDING }
+    val afterPacks = { if (container.identity.hasIdentity) Routes.HOME else Routes.ONBOARDING }
+    // First run shows the packs screen once, so a lite install explains what is missing and how to get it.
+    val firstScreen = { if (container.firstRunPacksSeen) afterPacks() else Routes.PACKS }
     val start = remember { if (container.installer.needed()) Routes.SETUP else firstScreen() }
+
+    val openDeal by container.openDeal.collectAsStateWithLifecycle()
+    fun showCard(id: String) {
+        if (container.identity.hasIdentity) nav.navigate(Routes.dealCard(id)) { launchSingleTop = true }
+    }
+    LaunchedEffect(openDeal) {
+        openDeal?.let { showCard(it); container.openDeal.value = null }
+    }
+    // A card made here or sent by the other person opens at once, with the DEAL haptic.
+    LaunchedEffect(Unit) {
+        container.dealEvents.collect { if (it is DealEvent.Arrived) showCard(it.card.deal.id) }
+    }
 
     NavHost(navController = nav, startDestination = start) {
         composable(Routes.SETUP) {
             SetupScreen(container.installer) {
                 nav.navigate(firstScreen()) { popUpTo(Routes.SETUP) { inclusive = true } }
+            }
+        }
+        composable(Routes.PACKS) {
+            PacksScreen(container) {
+                if (!container.firstRunPacksSeen) {
+                    container.firstRunPacksSeen = true
+                    nav.navigate(afterPacks()) { popUpTo(Routes.PACKS) { inclusive = true } }
+                } else {
+                    nav.popBackStack()
+                }
             }
         }
         composable(Routes.ONBOARDING) {
@@ -57,22 +86,27 @@ fun HandshakeNavHost(container: AppContainer) {
         }
         composable(Routes.HOME) {
             HomeScreen(
-                table = container.table,
+                container = container,
                 onStart = { nav.navigate(Routes.LISTEN) },
                 onTable = { nav.navigate(Routes.TABLE) },
-                onSampleDeal = { nav.navigate(Routes.DEAL_CARD) },
+                onDeal = { showCard(it) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                onPacks = { nav.navigate(Routes.PACKS) },
+                englishReady = container.packs.ready(com.kairos.handshake.Pack.ENGLISH),
             )
         }
         composable(Routes.LISTEN) {
             ListenScreen(container.listen, onEnroll = { nav.navigate(Routes.ENROLL) }, onBack = back)
         }
-        composable(Routes.DEAL_CARD) { DealCardScreen(onDone = back) }
+        composable(Routes.DEAL_CARD) { entry ->
+            DealCardScreen(container, entry.arguments?.getString("dealId").orEmpty(), onDone = back)
+        }
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 versionName = container.versionName,
                 versionCode = container.versionCode,
                 onEnroll = { nav.navigate(Routes.ENROLL) },
+                onPacks = { nav.navigate(Routes.PACKS) },
                 onOpenDebug = { nav.navigate(Routes.DEBUG) },
                 onBack = back,
             )

@@ -10,8 +10,21 @@ interface DealDao {
     @Query("SELECT * FROM deals WHERE status = 'SIGNED' ORDER BY dueIso IS NULL, dueIso, createdAt")
     fun observeOpen(): Flow<List<Deal>>
 
+    /** Open and recently done deals for Home: open first by due time, then done, newest first. */
+    @Query("SELECT * FROM deals WHERE status = 'SIGNED' OR doneAt > :doneSince ORDER BY status = 'DONE', dueIso IS NULL, dueIso, doneAt DESC")
+    fun observeHome(doneSince: Long): Flow<List<Deal>>
+
+    @Query("SELECT * FROM deals WHERE status = 'SIGNED'")
+    suspend fun open(): List<Deal>
+
+    @Query("SELECT * FROM deals WHERE status = 'SIGNED' AND (ownerId = :memberId OR receiverId = :memberId)")
+    suspend fun openWith(memberId: String): List<Deal>
+
     @Query("SELECT * FROM deals WHERE id = :id")
     suspend fun get(id: String): Deal?
+
+    @Query("SELECT * FROM deals WHERE id = :id")
+    fun observe(id: String): Flow<Deal?>
 
     @Query("SELECT COUNT(*) FROM deals")
     fun observeCount(): Flow<Int>

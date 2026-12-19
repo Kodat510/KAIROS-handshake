@@ -1,54 +1,143 @@
 package com.kairos.handshake.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.kairos.handshake.AppContainer
 import com.kairos.handshake.R
+import com.kairos.handshake.data.Deal
+import com.kairos.handshake.data.DealStatus
+import com.kairos.handshake.deal.CardStatus
 import com.kairos.handshake.link.Phase
-import com.kairos.handshake.link.TableSession
 
 @Composable
 fun HomeScreen(
-    table: TableSession,
+    container: AppContainer,
     onStart: () -> Unit,
     onTable: () -> Unit,
-    onSampleDeal: () -> Unit,
+    onDeal: (String) -> Unit,
     onSettings: () -> Unit,
+    onPacks: () -> Unit,
+    englishReady: Boolean,
 ) {
-    val state by table.state.collectAsStateWithLifecycle()
+    val state by container.table.state.collectAsStateWithLifecycle()
+    val cards by container.deals.cards.collectAsStateWithLifecycle()
+    val deals by remember { container.database.deals().observeHome(System.currentTimeMillis() - RECENT_DONE_MS) }
+        .collectAsStateWithLifecycle(emptyList())
+    val me = container.identity.deviceId
     val atTable = state.phase == Phase.HOSTING || state.phase == Phase.JOINED
+    val linkedNames = state.linked.map { container.nameOf(it) }
 
     ScreenScaffold(title = stringResource(R.string.screen_home)) {
         Text(
-            if (atTable) {
-                pluralStringResource(R.plurals.home_status_table, state.roster.size, state.roster.size)
-            } else {
-                stringResource(R.string.home_status_idle)
+            when {
+                linkedNames.isNotEmpty() -> stringResource(R.string.home_status_linked, linkedNames.joinToString(", "))
+                atTable -> stringResource(R.string.home_status_waiting)
+                else -> stringResource(R.string.home_status_idle)
             },
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(stringResource(R.string.home_empty), style = MaterialTheme.typography.bodyLarge)
+        if (!englishReady) {
+            Text(stringResource(R.string.home_packs_missing), color = MaterialTheme.colorScheme.error)
+            SecondaryAction(stringResource(R.string.home_get_packs), onPacks)
+        }
+
+        val pending = cards.filter { it.status == CardStatus.OPEN || it.status == CardStatus.NEEDS_RECEIVER }
+        if (pending.isNotEmpty()) {
+            SectionTitle(stringResource(R.string.home_pending))
+            pending.forEach { card ->
+                DealRow(
+                    title = card.deal.item,
+                    subtitle = if (card.status == CardStatus.NEEDS_RECEIVER) stringResource(R.string.deal_to_whom)
+                    else stringResource(R.string.home_needs_answer, container.nameOf(card.peerId.orEmpty())),
+                    highlight = true,
+                ) { onDeal(card.deal.id) }
+            }
+        }
+
+        val open = deals.filter { it.status == DealStatus.SIGNED }
+        if (open.isEmpty() && pending.isEmpty()) {
+            Text(stringResource(R.string.home_empty), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.home_empty_help),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        open.groupBy { if (it.ownerId == me) it.receiverId else it.ownerId }.forEach { (person, list) ->
+            SectionTitle(container.nameOf(person))
+            list.forEach { deal -> DealRow(deal.item, summary(deal, me, container::nameOf), highlight = false) { onDeal(deal.id) } }
+        }
+        val done = deals.filter { it.status == DealStatus.DONE }
+        if (done.isNotEmpty()) {
+            SectionTitle(stringResource(R.string.home_done))
+            done.forEach { deal -> DealRow(deal.item, stringResource(R.string.deal_done), highlight = false) { onDeal(deal.id) } }
+        }
+
         Button(
             onClick = onStart,
+            enabled = englishReady,
             modifier = Modifier.fillMaxWidth().height(72.dp),
         ) {
-            Text(stringResource(R.string.action_start), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.action_start_listening), style = MaterialTheme.typography.headlineSmall)
         }
         SecondaryAction(stringResource(R.string.screen_table), onTable)
-        SecondaryAction(stringResource(R.string.screen_deal_card), onSampleDeal)
-        TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+        TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.screen_settings))
         }
     }
 }
+
+@Composable
+private fun summary(deal: Deal, me: String, nameOf: (String) -> String): String {
+    val who = if (deal.ownerId == me) stringResource(R.string.home_you_owe) else stringResource(R.string.home_they_owe, nameOf(deal.ownerId))
+    return stringResource(R.string.deal_due_at, who, dueText(deal.dueIso))
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+}
+
+@Composable
+private fun DealRow(title: String, subtitle: String, highlight: Boolean, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onClick),
+        colors = if (highlight) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)
+        } else {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        },
+    ) {
+        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+private const val RECENT_DONE_MS = 24 * 60 * 60 * 1000L

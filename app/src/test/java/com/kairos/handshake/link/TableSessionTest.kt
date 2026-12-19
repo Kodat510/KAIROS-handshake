@@ -49,7 +49,7 @@ class TableSessionTest {
         net.run()
 
         assertEquals(
-            listOf(FakeNearby.Delivery("Arun", "Priya", "TEST"), FakeNearby.Delivery("Priya", "Chitra", "TEST")),
+            listOf(FakeNearby.Delivery("Arun", "Priya", "SEALED"), FakeNearby.Delivery("Priya", "Chitra", "SEALED")),
             net.deliveries,
         )
         assertTrue(c.state.log.none { it.text == "RX TEST from Arun" })

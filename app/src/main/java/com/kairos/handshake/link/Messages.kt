@@ -93,6 +93,19 @@ data class AuthProof(
 
 // Point to point between two authenticated members
 
+/**
+ * A direct message sealed for one member ([Seal]). Everything below travels inside one of these; the
+ * inner message is never sent bare.
+ */
+@Serializable @SerialName("SEALED")
+data class Sealed(
+    val from: String,
+    val nonce: String,
+    val ct: String,
+    override val v: Int = 1,
+    override val ts: Long = now(),
+) : DirectMessage
+
 /** Debug-screen test message. Point to point only. */
 @Serializable @SerialName("TEST")
 data class TestText(
@@ -116,6 +129,8 @@ data class DealWire(
 @Serializable @SerialName("DRAFT")
 data class Draft(
     val deal: DealWire,
+    /** Whether [DealWire.dueIso] has a clock time; shown only, not signed. */
+    val clockTime: Boolean = false,
     override val v: Int = 1,
     override val ts: Long = now(),
 ) : DirectMessage

@@ -46,6 +46,9 @@ class TableSession(
 
     val router = Router(link)
 
+    /** Direct messages (deal protocol) from authenticated members, already unsealed. */
+    var onDirect: ((memberId: String, message: DirectMessage) -> Unit)? = null
+
     /** SPEAKING events from authenticated members, with the local time they arrived. */
     var onSpeaking: ((memberId: String, message: Speaking, receivedAt: Long) -> Unit)? = null
 
@@ -125,9 +128,22 @@ class TableSession(
     fun sendTest(memberId: String): Boolean {
         if (phase == Phase.IDLE) return false
         val name = nameOf(memberId)
-        val sent = router.sendTo(memberId, TestText("Test from ${me.name}"))
+        val sent = sendDirect(memberId, TestText("Test from ${me.name}"))
         log(if (sent) "TX TEST to $name (endpoint ${router.endpointOf(memberId)})" else "Not sent: no link to $name")
         return sent
+    }
+
+    /**
+     * Seals [message] for [memberId] ([Seal]) and sends it to that one member's endpoint.
+     * False, and nothing sent, if there is no authenticated link to them.
+     */
+    fun sendDirect(memberId: String, message: DirectMessage): Boolean {
+        require(message !is HandshakeMessage && message !is Sealed) { "only deal and test messages are sealed" }
+        val sid = sessionId ?: return false
+        val table = invite ?: return false
+        if (router.endpointOf(memberId) == null) return false
+        val key = Seal.pairKey(table.secretBytes, sid, me.id, memberId)
+        return router.sendTo(memberId, Seal.seal(key, sid, me.id, memberId, MessageCodec.encode(message)))
     }
 
     /** Debug: a SPEAKING level to every linked phone. */
@@ -240,10 +256,31 @@ class TableSession(
             is AuthProof -> onAuthProof(endpointId, message)
             is Roster -> onRosterMessage(endpointId, message)
             is Speaking -> if (from != null) onSpeaking?.invoke(from, message, clock())
+            is Sealed -> if (from != null) openSealed(from, message) else log("Ignored SEALED: endpoint not authenticated")
             // Everything else is only accepted from an authenticated member.
             else -> if (from == null) log("Ignored ${typeOf(message)}: endpoint not authenticated")
         }
     }
+
+    private fun openSealed(from: String, sealed: Sealed) {
+        val sid = sessionId ?: return
+        val table = invite ?: return
+        val key = Seal.pairKey(table.secretBytes, sid, me.id, from)
+        // The claimed sender must be the authenticated member on this endpoint.
+        val plain = if (sealed.from == from) Seal.open(key, sid, me.id, sealed) else null
+        val inner = plain?.let(MessageCodec::decode)
+        if (inner !is DirectMessage || inner is HandshakeMessage || inner is Sealed) {
+            log("Dropped a sealed message from ${nameOf(from)} that did not open")
+            return
+        }
+        log("RX ${typeOf(inner)} from ${nameOf(from)}")
+        if (inner !is TestText) onDirect?.invoke(from, inner)
+    }
+
+    /** Roster key of a member, for checking their deal signatures. */
+    fun publicKeyOf(memberId: String): String? = roster.firstOrNull { it.id == memberId }?.pub
+
+    fun nameOfMember(memberId: String): String? = roster.firstOrNull { it.id == memberId }?.name
 
     // Handshake
 
@@ -453,6 +490,7 @@ class TableSession(
             is Auth -> "AUTH"
             is AuthProof -> "AUTH_PROOF"
             is TestText -> "TEST"
+            is Sealed -> "SEALED"
             is Draft -> "DRAFT"
             is Fix -> "FIX"
             is Tap -> "TAP"

@@ -12,3 +12,6 @@ val DeepSaffron = Color(0xFF8A5A00)
 val InkRaised = Color(0xFF1C1D21)
 val InkOutline = Color(0xFF3A3B40)
 val PaperMuted = Color(0xFFB9B6AE)
+
+// A finished deal: the card turns green on both phones.
+val DoneGreen = Color(0xFF7BC47F)

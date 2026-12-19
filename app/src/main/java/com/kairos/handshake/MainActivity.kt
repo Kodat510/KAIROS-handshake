@@ -1,21 +1,35 @@
 package com.kairos.handshake
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.kairos.handshake.remind.Notifier
 import com.kairos.handshake.ui.nav.HandshakeNavHost
 import com.kairos.handshake.ui.theme.HandshakeTheme
 
 class MainActivity : ComponentActivity() {
+    private val container get() = (application as HandshakeApp).container
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val container = (application as HandshakeApp).container
+        if (savedInstanceState == null) openFrom(intent)
         setContent {
             HandshakeTheme {
                 HandshakeNavHost(container)
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    /** A tap on a deal or reminder notification opens that card. */
+    private fun openFrom(intent: Intent?) {
+        intent?.getStringExtra(Notifier.EXTRA_DEAL_ID)?.let { container.openDeal.value = it }
     }
 }

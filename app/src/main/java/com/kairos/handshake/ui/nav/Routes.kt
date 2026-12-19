@@ -7,7 +7,10 @@ object Routes {
     const val TABLE = "table"
     const val HOME = "home"
     const val LISTEN = "listen"
-    const val DEAL_CARD = "deal_card"
+    const val DEAL_CARD = "deal_card/{dealId}"
+
+    fun dealCard(id: String) = "deal_card/$id"
     const val SETTINGS = "settings"
     const val DEBUG = "debug"
+    const val PACKS = "packs"
 }

@@ -13,14 +13,18 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Runs every heard sentence through the [Extractor], one at a time, and keeps the latest result in
- * memory for [TTL_MS] (it holds the sentence). M4 turns results with fields into deal drafts.
+ * memory for [TTL_MS] (it holds the sentence). A result with deal fields goes to [onDeal] with the time
+ * the sentence started, which the receiver rule needs.
  */
 class ExtractionFeed(
     private val extractor: Extractor,
-    sentences: Flow<String>,
+    sentences: Flow<Pair<String, Long>>,
     private val rosterNames: () -> List<String>,
     private val scope: CoroutineScope,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    var onDeal: ((Extraction, Long) -> Unit)? = null
+
     private val _last = MutableStateFlow<Extraction?>(null)
     val last: StateFlow<Extraction?> = _last.asStateFlow()
 
@@ -31,16 +35,19 @@ class ExtractionFeed(
     private var clear: Job? = null
 
     init {
-        scope.launch { sentences.collect { submit(it) } }
+        scope.launch { sentences.collect { (text, startMs) -> submit(text, startMs) } }
     }
 
-    suspend fun submit(sentence: String): Extraction = lock.withLock {
+    /** [startMs] defaults to now for a typed test sentence. */
+    suspend fun submit(sentence: String, startMs: Long = clock()): Extraction = lock.withLock {
         _busy.value = true
-        try {
+        val result = try {
             extractor.extract(sentence, rosterNames()).also(::publish)
         } finally {
             _busy.value = false
         }
+        if (result.fields != null) onDeal?.invoke(result, startMs)
+        result
     }
 
     private fun publish(result: Extraction) {
