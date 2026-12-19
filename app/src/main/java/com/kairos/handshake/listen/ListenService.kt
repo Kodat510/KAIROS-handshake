@@ -68,10 +68,9 @@ class ListenService : Service() {
         return true
     }
 
-    /** Only the types the running Android version has: microphone from API 30, connectedDevice from API 29. */
+    /** microphone always; connectedDevice only when its runtime prerequisite holds (Android 14 rule). */
     private fun serviceTypes(): Int {
-        var types = 0
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        var types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
         // From API 31 connectedDevice needs a Nearby permission; without it the table link is off anyway.
         val linkAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED

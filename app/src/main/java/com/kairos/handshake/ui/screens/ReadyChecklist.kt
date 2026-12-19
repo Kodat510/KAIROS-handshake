@@ -119,6 +119,7 @@ private fun labels(item: ReadyItem): Pair<Int, Int> = when (item) {
     ReadyItem.BLUETOOTH_PERMISSIONS -> R.string.ready_bt_permissions to R.string.ready_bt_permissions_help
     ReadyItem.NEARBY_WIFI_PERMISSION -> R.string.ready_nearby_wifi to R.string.ready_nearby_wifi_help
     ReadyItem.LOCAL_NETWORK_PERMISSION -> R.string.ready_local_network to R.string.ready_local_network_help
+    ReadyItem.NOTIFICATIONS -> R.string.ready_notifications to R.string.ready_notifications_help
     ReadyItem.PLAY_SERVICES -> R.string.ready_play to R.string.ready_play_help
 }
 

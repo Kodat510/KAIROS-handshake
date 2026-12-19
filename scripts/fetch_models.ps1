@@ -2,9 +2,9 @@
 # Windows twin of scripts/fetch_models.sh. Layout must match ModelPaths.kt.
 # Needs Windows 10+ (tar.exe built in) and PowerShell 5.1 or 7.
 #
-# Usage: powershell -ExecutionPolicy Bypass -File scripts\fetch_models.ps1 [-SkipHindi] [-SkipLlm]
+# Usage: powershell -ExecutionPolicy Bypass -File scripts\fetch_models.ps1 [-SkipIndic] [-SkipLlm]
 param(
-    [switch]$SkipHindi,
+    [switch]$SkipIndic,
     [switch]$SkipLlm
 )
 $ErrorActionPreference = 'Stop'
@@ -66,10 +66,18 @@ if (-not ((Test-Path (Join-Path $asrDir 'model.int8.onnx')) -and (Test-Path (Joi
 Write-Host "ok    $(Get-Sha (Join-Path $asrDir 'model.int8.onnx'))  models/asr-en/model.int8.onnx"
 Write-Host "ok    $(Get-Sha (Join-Path $asrDir 'tokens.txt'))  models/asr-en/tokens.txt"
 
-if (-not $SkipHindi) {
-    Get-Model "$HfHi/hi/model.int8.onnx" (Join-Path $Out 'asr-hi/model.int8.onnx') `
-        '915c71e04dd7e5378a4057fdebb252b3a587188e4e99db6d7ce0909ad5ad05fa'
-    Get-Model "$HfHi/tokens.txt" (Join-Path $Out 'asr-hi/tokens.txt')
+# Hindi, Tamil and Kannada: IndicConformer int8 + the repo's shared tokens.
+$IndicTokens = 'ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2'
+$Indic = @{
+    'hi' = '915c71e04dd7e5378a4057fdebb252b3a587188e4e99db6d7ce0909ad5ad05fa'
+    'ta' = 'abb7b59d706b8d27ba3fb5e5e3db7671c9e1a09bf7bc6122de507c60030e65fb'
+    'kn' = 'b226ce7e4ea35b0dd66991964bd00e011b6b14b0fcdf4f7d1cccd777781c94dc'
+}
+if (-not $SkipIndic) {
+    foreach ($lang in 'hi', 'ta', 'kn') {
+        Get-Model "$HfHi/$lang/model.int8.onnx" (Join-Path $Out "asr-$lang/model.int8.onnx") $Indic[$lang]
+        Get-Model "$HfHi/tokens.txt" (Join-Path $Out "asr-$lang/tokens.txt") $IndicTokens
+    }
 }
 
 if (-not $SkipLlm) {

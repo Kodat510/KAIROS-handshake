@@ -5,13 +5,13 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import androidx.annotation.RequiresApi
 
 enum class Pattern { DEAL, REMIND, DONE }
 
 /**
- * The three app haptics. Haptic compositions on API 30+ when the phone supports every primitive we use;
- * otherwise waveform versions of all three with the same rhythm (never a mix of the two).
+ * The three app haptics. Haptic compositions when the phone supports every primitive we use; otherwise
+ * waveform versions of all three with the same rhythm (never a mix of the two). A composition with an
+ * unsupported primitive plays nothing at all, so the check matters.
  */
 class Haptics(context: Context) {
     private val vibrator: Vibrator =
@@ -23,13 +23,11 @@ class Haptics(context: Context) {
         }
 
     /** True when the composition versions are used. Shown on the Debug screen. */
-    val usesPrimitives: Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && vibrator.areAllPrimitivesSupported(*Primitives.ALL)
+    val usesPrimitives: Boolean = vibrator.areAllPrimitivesSupported(*Primitives.ALL)
 
     fun play(pattern: Pattern) {
         if (!vibrator.hasVibrator()) return
-        // The SDK check repeats what usesPrimitives knows, so lint can see the API 30 guard.
-        val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && usesPrimitives) {
+        val effect = if (usesPrimitives) {
             Primitives.effect(pattern)
         } else {
             Waveforms.effect(pattern, vibrator.hasAmplitudeControl())
@@ -37,7 +35,6 @@ class Haptics(context: Context) {
         vibrator.vibrate(effect)
     }
 
-    @RequiresApi(Build.VERSION_CODES.R)
     private object Primitives {
         val ALL = intArrayOf(
             VibrationEffect.Composition.PRIMITIVE_QUICK_RISE,

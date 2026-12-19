@@ -3,7 +3,8 @@
 # Layout must match app/src/main/java/com/kairos/handshake/ModelPaths.kt.
 # Sources and licences: docs/DEPENDENCIES.md.
 #
-# Usage: scripts/fetch_models.sh [--skip-hindi] [--skip-llm]
+# Usage: scripts/fetch_models.sh [--skip-indic] [--skip-llm]
+#   --skip-indic skips the Hindi, Tamil and Kannada speech models (--skip-hindi is the old name)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +12,7 @@ OUT="$ROOT/models"
 SKIP_HI=0; SKIP_LLM=0
 for a in "$@"; do
   case "$a" in
-    --skip-hindi) SKIP_HI=1 ;;
+    --skip-indic|--skip-hindi) SKIP_HI=1 ;;
     --skip-llm) SKIP_LLM=1 ;;
     *) echo "Unknown option: $a" >&2; exit 2 ;;
   esac
@@ -67,11 +68,18 @@ fi
 echo "ok    $(sha "$OUT/asr-en/model.int8.onnx")  models/asr-en/model.int8.onnx"
 echo "ok    $(sha "$OUT/asr-en/tokens.txt")  models/asr-en/tokens.txt"
 
-# Hindi ASR, AI4Bharat IndicConformer hi int8 + shared tokens (198 MB). Should-have (M6).
+# Hindi, Tamil and Kannada ASR: AI4Bharat IndicConformer int8 (about 190 MB each) + the repo's shared tokens.
+INDIC_TOKENS=ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2
 if [[ $SKIP_HI -eq 0 ]]; then
   fetch "$HF_HI/hi/model.int8.onnx" "$OUT/asr-hi/model.int8.onnx" \
     915c71e04dd7e5378a4057fdebb252b3a587188e4e99db6d7ce0909ad5ad05fa
-  fetch "$HF_HI/tokens.txt" "$OUT/asr-hi/tokens.txt"
+  fetch "$HF_HI/tokens.txt" "$OUT/asr-hi/tokens.txt" "$INDIC_TOKENS"
+  fetch "$HF_HI/ta/model.int8.onnx" "$OUT/asr-ta/model.int8.onnx" \
+    abb7b59d706b8d27ba3fb5e5e3db7671c9e1a09bf7bc6122de507c60030e65fb
+  fetch "$HF_HI/tokens.txt" "$OUT/asr-ta/tokens.txt" "$INDIC_TOKENS"
+  fetch "$HF_HI/kn/model.int8.onnx" "$OUT/asr-kn/model.int8.onnx" \
+    b226ce7e4ea35b0dd66991964bd00e011b6b14b0fcdf4f7d1cccd777781c94dc
+  fetch "$HF_HI/tokens.txt" "$OUT/asr-kn/tokens.txt" "$INDIC_TOKENS"
 fi
 
 # FunctionGemma 270M, LiteRT-LM format (297 MB)

@@ -20,6 +20,7 @@ enum class ReadyItem {
     BLUETOOTH_PERMISSIONS,
     NEARBY_WIFI_PERMISSION,
     LOCAL_NETWORK_PERMISSION,
+    NOTIFICATIONS,
     PLAY_SERVICES,
 }
 
@@ -68,6 +69,9 @@ object LinkReadiness {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val nearby = Manifest.permission.NEARBY_WIFI_DEVICES
             add(ReadyCheck(ReadyItem.NEARBY_WIFI_PERMISSION, ok = granted(nearby), required = true, permissions = listOf(nearby)))
+            // Not needed to link; without it deal and reminder alerts stay silent.
+            val notify = Manifest.permission.POST_NOTIFICATIONS
+            add(ReadyCheck(ReadyItem.NOTIFICATIONS, ok = granted(notify), required = false, permissions = listOf(notify)))
         }
         if (Build.VERSION.SDK_INT >= API_LOCAL_NETWORK) {
             add(

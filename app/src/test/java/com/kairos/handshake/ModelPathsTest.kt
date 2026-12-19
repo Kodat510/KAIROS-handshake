@@ -3,31 +3,25 @@ package com.kairos.handshake
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 
 class ModelPathsTest {
-    @get:Rule val tmp = TemporaryFolder()
-
     @Test fun pathsAreUniqueAndRelative() {
         assertEquals(ModelPaths.all.size, ModelPaths.all.toSet().size)
         ModelPaths.all.forEach { assertFalse(it, it.startsWith("/") || it.contains("..")) }
     }
 
-    @Test fun missingListsOnlyRequiredFilesNotPresent() {
-        val files = tmp.root
-        assertEquals(ModelPaths.required, ModelPaths.missing(files))
-
-        val vad = ModelPaths.file(files, ModelPaths.VAD)
-        vad.parentFile!!.mkdirs()
-        vad.writeText("x")
-        assertFalse(ModelPaths.VAD in ModelPaths.missing(files))
-        assertEquals(File(files, "models/vad/silero_vad.onnx"), vad)
+    @Test fun everyFileHasAFullSha256() {
+        Pack.entries.flatMap { it.files }.forEach { assertTrue(it.path, it.sha256.matches(Regex("[0-9a-f]{64}"))) }
     }
 
-    @Test fun assetPathIsUnderModels() {
+    @Test fun packIdsMatchTheReleaseZipNames() {
+        assertEquals(listOf("core", "en", "hi", "ta", "kn", "llm"), Pack.entries.map { it.id })
+        assertEquals(Pack.TAMIL, Pack.byId("ta"))
+    }
+
+    @Test fun assetsLiveUnderModels() {
         assertTrue(ModelPaths.asset(ModelPaths.LLM).startsWith("models/"))
+        assertEquals("asr-kn/model.int8.onnx", ModelPaths.asr("kn").model)
     }
 }

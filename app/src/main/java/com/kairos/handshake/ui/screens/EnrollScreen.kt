@@ -45,7 +45,7 @@ fun EnrollScreen(container: AppContainer, onContinue: () -> Unit, onBack: () -> 
     var failure by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(false) }
     var hadVoice by remember { mutableStateOf(false) }
-    val missing = remember { container.models.missing() }
+    val missing = remember { container.models.missingForEnroll() }
 
     LaunchedEffect(Unit) { hadVoice = container.voice.owner() != null }
 

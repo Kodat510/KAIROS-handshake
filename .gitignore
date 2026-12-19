@@ -30,3 +30,4 @@ opencode.json
 *.iml
 .vscode/
 .DS_Store
+dist/

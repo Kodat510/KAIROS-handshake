@@ -21,10 +21,10 @@ android {
 
     defaultConfig {
         applicationId = "com.kairos.handshake"
-        // Android 10: the test phones. Haptic compositions (API 30) fall back to waveforms below 30.
-        minSdk = 29
+        // Android 11+: haptic compositions and the platform rules in CLAUDE.md section 4a.
+        minSdk = 30
         targetSdk = 37
-        versionCode = 3
+        versionCode = 4
         versionName = "0.2.0"
 
         ndk {
@@ -46,13 +46,31 @@ android {
         }
     }
 
+    // lite: code, native libraries, VAD and speaker model; the rest come as model packs.
+    // full: every model bundled, one file for judges.
+    flavorDimensions += "models"
+    productFlavors {
+        create("lite") { dimension = "models" }
+        create("full") { dimension = "models" }
+    }
+
     buildTypes {
+        debug {
+            // x86_64 only so native libraries load on the emulator; release stays arm64-v8a.
+            ndk { abiFilters += "x86_64" }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+    }
+
+    packaging {
+        // Compressed in the APK and extracted at install: the lite APK moves faster between phones.
+        // Every .so is 16 KB aligned (checked with readelf and zipalign -P 16), as the page-size guide asks.
+        jniLibs { useLegacyPackaging = true }
     }
 
     androidResources {
@@ -84,12 +102,17 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
-// Release builds bundle models/ (repo root) as assets/models/. Debug builds do not:
-// they load from filesDir/models/, filled by scripts/push_models.sh.
+// Release builds bundle part of models/ (repo root) as assets/models/: the lite flavor only VAD and
+// speaker, the full flavor English, Hindi and the LLM too (Tamil and Kannada stay packs, to keep it
+// under 1 GB). Debug builds bundle nothing: they load packs pushed by scripts/push_models.sh.
 abstract class CopyModelsTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val models: ConfigurableFileCollection
+
+    /** Top-level folders of models/ to bundle, for example vad and speaker. */
+    @get:Input
+    abstract val folders: ListProperty<String>
 
     @get:OutputDirectory
     abstract val outputDir: DirectoryProperty
@@ -105,7 +128,11 @@ abstract class CopyModelsTask : DefaultTask() {
             logger.warn("models/ not found. Release APK will have no models. Run scripts/fetch_models.sh first.")
             return
         }
-        src.copyRecursively(target, overwrite = true)
+        folders.get().forEach { name ->
+            val dir = File(src, name)
+            if (dir.isDirectory) dir.copyRecursively(File(target, name), overwrite = true)
+            else logger.warn("models/$name not found. Run scripts/fetch_models.sh first.")
+        }
     }
 }
 
@@ -127,6 +154,10 @@ androidComponents {
     onVariants(selector().withBuildType("release")) { variant ->
         val task = tasks.register<CopyModelsTask>("copy${variant.name.replaceFirstChar { it.uppercase() }}Models") {
             models.from(rootProject.layout.projectDirectory.dir("models"))
+            folders.set(
+                if (variant.flavorName == "lite") listOf("vad", "speaker")
+                else listOf("vad", "speaker", "asr-en", "asr-hi", "llm"),
+            )
         }
         variant.sources.assets?.addGeneratedSourceDirectory(task, CopyModelsTask::outputDir)
     }

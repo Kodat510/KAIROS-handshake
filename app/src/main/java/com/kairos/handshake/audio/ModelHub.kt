@@ -19,8 +19,11 @@ class ModelHub(private val filesDir: File) {
     private var speaker: SpeakerCheck? = null
     private var asr: Asr? = null
 
-    /** Speech models this hub needs that are not on the phone. */
+    /** Models listening needs that are not on the phone. */
     fun missing(): List<String> = SPEECH.filterNot { file(it).isFile }
+
+    /** Models voice enrollment needs (the core pack, in every APK) that are not on the phone. */
+    fun missingForEnroll(): List<String> = ENROLL.filterNot { file(it).isFile }
 
     /** A fresh VAD for one stream. Use it only on [vadThread]. */
     fun newVad(): Vad = SherpaVad(file(ModelPaths.VAD))
@@ -45,6 +48,7 @@ class ModelHub(private val filesDir: File) {
     }.asCoroutineDispatcher()
 
     companion object {
-        val SPEECH = listOf(ModelPaths.VAD, ModelPaths.SPEAKER, ModelPaths.ASR_EN_MODEL, ModelPaths.ASR_EN_TOKENS)
+        val ENROLL = listOf(ModelPaths.VAD, ModelPaths.SPEAKER)
+        val SPEECH = ENROLL + listOf(ModelPaths.ASR_EN_MODEL, ModelPaths.ASR_EN_TOKENS)
     }
 }
