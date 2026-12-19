@@ -53,13 +53,10 @@ The Nearby manifest permissions are listed in the official get-started page and 
 **sherpa-onnx** has no Maven Central artifact (`repo1.maven.org/maven2/com/k2fsa/` returns 404). Use the AAR from the GitHub release:
 
 ```
-mkdir -p app/libs
-curl -L -o app/libs/sherpa-onnx-2.0.4.aar \
-  https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
-echo "1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc  app/libs/sherpa-onnx-2.0.4.aar" | sha256sum -c
+scripts/fetch_libs.sh   # downloads into app/libs/ and checks sha256 1a0408dd0b315e20c2f7a340476c56e5581e923f44e0dc38e9f7750640905efc
 ```
 
-Then `implementation(files("libs/sherpa-onnx-2.0.4.aar"))`. The AAR is 58 MB with all ABIs, so the app will set `abiFilters += "arm64-v8a"`. Kotlin package `com.k2fsa.sherpa.onnx`; classes `Vad` + `SileroVadModelConfig` + `VadModelConfig`, `OfflineRecognizer` + `OfflineRecognizerConfig` + `OfflineModelConfig`, `SpeakerEmbeddingExtractor` + `SpeakerEmbeddingExtractorConfig`. Every constructor takes `assetManager: AssetManager? = null`; pass `null` to load from a file path (our case, since models live in `filesDir/models/`).
+Then `implementation(files("libs/sherpa-onnx-2.0.4.aar"))`. The AAR is 58 MB with all ABIs; the app sets `abiFilters += "arm64-v8a"`, which leaves 36 MB of native libraries. The AAR ships no consumer R8 rules, so `app/proguard-rules.pro` keeps `com.k2fsa.sherpa.onnx.**` (JNI reads config fields by name). Kotlin package `com.k2fsa.sherpa.onnx`; classes `Vad` + `SileroVadModelConfig` + `VadModelConfig`, `OfflineRecognizer` + `OfflineRecognizerConfig` + `OfflineModelConfig`, `SpeakerEmbeddingExtractor` + `SpeakerEmbeddingExtractorConfig`. Every constructor takes `assetManager: AssetManager? = null`; pass `null` to load from a file path (our case, since models live in `filesDir/models/`).
 
 - Release page: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4
 - Kotlin API source: https://github.com/k2-fsa/sherpa-onnx/tree/master/sherpa-onnx/kotlin-api

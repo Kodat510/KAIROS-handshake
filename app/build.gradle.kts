@@ -49,6 +49,12 @@ android {
         }
     }
 
+    androidResources {
+        // Models are copied out of the APK on first run; stored uncompressed they copy faster
+        // and report their size for the progress bar.
+        noCompress += listOf("onnx", "litertlm")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -127,6 +133,8 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    // sherpa-onnx has no Maven artifact: scripts/fetch_libs.sh downloads the release AAR into app/libs/.
+    implementation(files("libs/sherpa-onnx-2.0.4.aar"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 
