@@ -32,10 +32,14 @@ class Extractor(
     private val now: () -> ZonedDateTime = ZonedDateTime::now,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    suspend fun extract(sentence: String, rosterNames: List<String>): Extraction {
+    /** FunctionGemma only reads English; Hindi, Tamil and Kannada cards come from the rules. */
+    suspend fun extract(sentence: String, rosterNames: List<String>, lang: Lang = Lang.ENGLISH): Extraction {
         val t0 = clock()
-        val rules = PromiseRules.check(sentence)
+        val rules = PromiseRules.check(sentence, lang)
         if (rules.decision != RuleDecision.PROMISE) return Extraction(sentence, rules, null, totalMs = clock() - t0)
+        if (lang != Lang.ENGLISH) {
+            return Extraction(sentence, rules, fallback(sentence, rules, rosterNames, lang), totalMs = clock() - t0)
+        }
 
         val tLlm = clock()
         val call = runCatching { llm?.createDeal(sentence, rosterNames) }.getOrNull()
@@ -59,12 +63,12 @@ class Extractor(
         return DealFields(owner, item, phrase, DateParser.parse(phrase, now()), FieldSource.LLM)
     }
 
-    private fun fallback(sentence: String, rules: RuleResult, rosterNames: List<String>): DealFields? {
+    private fun fallback(sentence: String, rules: RuleResult, rosterNames: List<String>, lang: Lang = Lang.ENGLISH): DealFields? {
         val text = Text.normalize(sentence)
         val phrase = rules.phrase ?: return null
         val raw = if (rules.hinglish) {
-            // Hinglish puts the object before the verb: "kal motor driver la dunga".
-            val at = Regex("[a-z]*" + Regex.escape(phrase)).find(text)?.range?.first ?: return null
+            // Hinglish, Hindi, Tamil and Kannada put the object before the verb: "kal motor driver la dunga".
+            val at = Text.wordStart(text, phrase).takeIf { it >= 0 } ?: return null
             text.substring(0, at)
         } else {
             val match = Text.phraseRegex(phrase).find(text) ?: return null
@@ -73,16 +77,18 @@ class Extractor(
                 .let { words -> if (words.firstOrNull() in ACTION_VERBS) words.drop(1) else words }
                 .joinToString(" ")
         }
-        val item = cleanItem(raw, rosterNames)
+        val item = cleanItem(raw, rosterNames, lang)
         if (item.isEmpty()) return null
-        val due = timePhrase(sentence)
+        val due = listOfNotNull(IndicRules.timePhrase(text, lang), timePhrase(sentence)).joinToString(" ").ifEmpty { null }
         return DealFields("me", item, due, DateParser.parse(due, now()), FieldSource.RULES)
     }
 
     /** Drops time words, pronouns and names around the item: "you the notes tonight" becomes "the notes". */
-    private fun cleanItem(raw: String, rosterNames: List<String>): String {
+    private fun cleanItem(raw: String, rosterNames: List<String>, lang: Lang = Lang.ENGLISH): String {
         var item = " ${Text.normalize(raw)} "
+        val native = IndicRules.of(lang)
         val drop = DateParser.TIME_WORDS + FILLER + rosterNames.map { Text.normalize(it) } +
+            native?.timeWords?.keys.orEmpty() + native?.filler.orEmpty() +
             listOf("by", "at", "on", "before", "until", "in the")
         drop.sortedByDescending { it.length }.forEach { word ->
             item = item.replace(Text.phraseRegex(word), " ")

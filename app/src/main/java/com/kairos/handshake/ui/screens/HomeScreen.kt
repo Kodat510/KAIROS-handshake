@@ -39,7 +39,7 @@ fun HomeScreen(
     onDeal: (String) -> Unit,
     onSettings: () -> Unit,
     onPacks: () -> Unit,
-    englishReady: Boolean,
+    speechReady: Boolean,
 ) {
     val state by container.table.state.collectAsStateWithLifecycle()
     val cards by container.deals.cards.collectAsStateWithLifecycle()
@@ -59,7 +59,7 @@ fun HomeScreen(
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (!englishReady) {
+        if (!speechReady) {
             Text(stringResource(R.string.home_packs_missing), color = MaterialTheme.colorScheme.error)
             SecondaryAction(stringResource(R.string.home_get_packs), onPacks)
         }
@@ -98,7 +98,7 @@ fun HomeScreen(
 
         Button(
             onClick = onStart,
-            enabled = englishReady,
+            enabled = speechReady,
             modifier = Modifier.fillMaxWidth().height(72.dp),
         ) {
             Text(stringResource(R.string.action_start_listening), style = MaterialTheme.typography.headlineSmall)

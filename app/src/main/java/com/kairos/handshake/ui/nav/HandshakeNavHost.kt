@@ -92,7 +92,7 @@ fun HandshakeNavHost(container: AppContainer) {
                 onDeal = { showCard(it) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
                 onPacks = { nav.navigate(Routes.PACKS) },
-                englishReady = container.packs.ready(com.kairos.handshake.Pack.ENGLISH),
+                speechReady = container.speechReady(),
             )
         }
         composable(Routes.LISTEN) {
@@ -102,9 +102,13 @@ fun HandshakeNavHost(container: AppContainer) {
             DealCardScreen(container, entry.arguments?.getString("dealId").orEmpty(), onDone = back)
         }
         composable(Routes.SETTINGS) {
+            val language by container.language.collectAsStateWithLifecycle()
             SettingsScreen(
                 versionName = container.versionName,
                 versionCode = container.versionCode,
+                language = language,
+                packReady = { container.speechReady(it) },
+                onLanguage = container::setLanguage,
                 onEnroll = { nav.navigate(Routes.ENROLL) },
                 onPacks = { nav.navigate(Routes.PACKS) },
                 onOpenDebug = { nav.navigate(Routes.DEBUG) },

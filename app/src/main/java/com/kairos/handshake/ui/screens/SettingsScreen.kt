@@ -13,16 +13,53 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.kairos.handshake.R
+import com.kairos.handshake.extract.Lang
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 
 private const val DEBUG_TAPS = 5
 
 @Composable
-fun SettingsScreen(versionName: String, versionCode: Int, onEnroll: () -> Unit, onPacks: () -> Unit, onOpenDebug: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(
+    versionName: String,
+    versionCode: Int,
+    language: Lang,
+    packReady: (Lang) -> Boolean,
+    onLanguage: (Lang) -> Unit,
+    onEnroll: () -> Unit,
+    onPacks: () -> Unit,
+    onOpenDebug: () -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val unlockedText = stringResource(R.string.debug_unlocked)
     var taps by remember { mutableIntStateOf(0) }
 
     ScreenScaffold(title = stringResource(R.string.screen_settings)) {
+        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Text(
+            stringResource(R.string.settings_language_help),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Lang.entries.forEach { lang ->
+                FilterChip(
+                    selected = lang == language,
+                    onClick = { onLanguage(lang) },
+                    label = { Text(stringResource(languageName(lang))) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
+        }
+        if (!packReady(language)) {
+            Text(stringResource(R.string.settings_language_pack_missing), color = MaterialTheme.colorScheme.error)
+        }
         SecondaryAction(stringResource(R.string.settings_enroll_again), onEnroll)
         SecondaryAction(stringResource(R.string.settings_packs), onPacks)
         // Debug screen is hidden behind 5 taps on the version.
@@ -41,4 +78,11 @@ fun SettingsScreen(versionName: String, versionCode: Int, onEnroll: () -> Unit, 
         )
         SecondaryAction(stringResource(R.string.action_back), onBack)
     }
+}
+
+fun languageName(lang: Lang): Int = when (lang) {
+    Lang.ENGLISH -> R.string.lang_en
+    Lang.HINDI -> R.string.lang_hi
+    Lang.TAMIL -> R.string.lang_ta
+    Lang.KANNADA -> R.string.lang_kn
 }

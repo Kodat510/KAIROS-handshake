@@ -42,6 +42,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import com.kairos.handshake.extract.Lang
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asSharedFlow
@@ -99,7 +102,7 @@ class AppContainer(context: Context) {
 
     val installer = ModelInstaller(appContext, packs)
 
-    val models = ModelHub(appContext.filesDir)
+    val models = ModelHub(appContext.filesDir) { language.value }
 
     val voice: VoiceStore by lazy { VoiceStore(appContext, database.voice()) }
 
@@ -119,6 +122,7 @@ class AppContainer(context: Context) {
             extractor = Extractor(llm),
             sentences = listen.heard.map { it.text to it.startMs },
             rosterNames = { table.state.value.roster.filter { it.id != identity.deviceId }.map { it.name } },
+            lang = { language.value },
             scope = scope,
         ).also { feed ->
             feed.onDeal = { result, startMs -> mainHandler.post { propose(result, startMs) } }
@@ -244,6 +248,19 @@ class AppContainer(context: Context) {
     val modelDir: File get() = ModelPaths.root(filesDir)
 
     private val prefs = appContext.getSharedPreferences("app", Context.MODE_PRIVATE)
+
+    private val _language = MutableStateFlow(Lang.of(prefs.getString("lang", null)))
+
+    /** The owner's speaking language: picks the speech model and the promise rules. */
+    val language: StateFlow<Lang> = _language.asStateFlow()
+
+    /** The speech pack for [lang] is on the phone and verified. */
+    fun speechReady(lang: Lang = language.value): Boolean = Pack.byId(lang.code)?.let(packs::ready) ?: false
+
+    fun setLanguage(lang: Lang) {
+        prefs.edit { putString("lang", lang.code) }
+        _language.value = lang
+    }
 
     /** The packs screen was shown on first run. */
     var firstRunPacksSeen: Boolean

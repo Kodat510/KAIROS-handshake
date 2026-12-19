@@ -211,7 +211,7 @@
     <string name="packs_adb_title">From a computer</string>
     <string name="packs_adb_help">Developers can push packs over USB with the debug build.</string>
     <string name="settings_packs">Model packs</string>
-    <string name="home_packs_missing">English speech pack missing, so listening is off.</string>
+    <string name="home_packs_missing">The speech pack for your language is missing, so listening is off.</string>
     <string name="home_get_packs">Get packs</string>
     <string name="deal_gone">This card is no longer here.</string>
     <string name="deal_you">You</string>
@@ -256,4 +256,11 @@
     <string name="remind_now">Due now.</string>
     <string name="meet_again_title">%1$s is nearby</string>
     <string name="meet_again_more">%1$s, and %2$d more open</string>
+    <string name="settings_language">Your language</string>
+    <string name="settings_language_help">The language you speak. It picks the speech model and the promise words. Others at the table can choose their own.</string>
+    <string name="settings_language_pack_missing">The speech pack for this language is not on this phone. Get it from Model packs.</string>
+    <string name="lang_en">English</string>
+    <string name="lang_hi">Hindi</string>
+    <string name="lang_ta">Tamil</string>
+    <string name="lang_kn">Kannada</string>
 </resources>

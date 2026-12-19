@@ -20,6 +20,7 @@ class ExtractionFeed(
     private val extractor: Extractor,
     sentences: Flow<Pair<String, Long>>,
     private val rosterNames: () -> List<String>,
+    private val lang: () -> Lang = { Lang.ENGLISH },
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
@@ -42,7 +43,7 @@ class ExtractionFeed(
     suspend fun submit(sentence: String, startMs: Long = clock()): Extraction = lock.withLock {
         _busy.value = true
         val result = try {
-            extractor.extract(sentence, rosterNames()).also(::publish)
+            extractor.extract(sentence, rosterNames(), lang()).also(::publish)
         } finally {
             _busy.value = false
         }
