@@ -20,8 +20,9 @@ android {
     }
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.kairos.handshake"
-        // Android 11+: haptic compositions and the platform rules in CLAUDE.md section 4a.
+        // Android 11+: haptic compositions; platform rules in CLAUDE.md section 14.
         minSdk = 30
         targetSdk = 37
         versionCode = 4
@@ -191,4 +192,10 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // Compose UI tests on an emulator (test only, never in a release APK).
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
