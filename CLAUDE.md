@@ -24,7 +24,7 @@ Hard product rules:
 - Round 2 scoring: technical merit and feasibility 35, innovation 20, business viability 20, phone readiness 15, team video 10. A narrow app that works beats a wide app that half works.
 - Rules: all code written in the hackathon window (this repo starts Dec 18, 2026). Credit every open source library and model in README.md. No personal accounts or personal data in the app. Use demo names only (Arun, Priya). No iQOO or vivo names, logos or device images anywhere in the app.
 - Team: Adithya Kunchinadka (team lead, UI/UX, pitch, business), Dharma Teja Koppada (Android app), Vishal Dinesh (on-device AI and testing).
-- Test phones run Android 10 (API 29). Everything must work there and on newer versions.
+- Minimum is Android 11 (API 30). Android 10 phones cannot install the app (parse error is expected). Test on Android 11 and newer.
 
 ## 3. Scope
 
@@ -63,22 +63,22 @@ Use the latest stable versions. Check official docs before adding a dependency. 
 | Audio capture | `AudioRecord`, 16 kHz mono PCM 16-bit, `VOICE_RECOGNITION` source |
 | Voice activity | Silero VAD through sherpa-onnx |
 | Speech to text | sherpa-onnx offline ASR, AAR v2.0.4 from the GitHub release (no Maven artifact exists), `abiFilters` arm64-v8a only. English: `sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8` (NeMo CTC), compared in M2 against `sherpa-onnx-moonshine-base-en-quantized-2026-02-27`. Hindi: IndicConformer `hi/model.int8.onnx` + shared root `tokens.txt` (huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx; repo tagged Apache-2.0, underlying AI4Bharat model MIT, credit both) |
-| Fallback speech to text | `SpeechRecognizer.createOnDeviceSpeechRecognizer` (API 31+, so not on the Android 10 test phones), behind a setting |
+| Fallback speech to text | `SpeechRecognizer.createOnDeviceSpeechRecognizer` (API 31+), behind a setting |
 | Owner voice | sherpa-onnx speaker embedding extractor with `wespeaker_en_voxceleb_resnet34_LM.onnx` (26.5 MB; the 3D-Speaker default in sherpa's examples is trained on Chinese); cosine similarity against an enrolled average |
 | Promise filter | Kotlin rules (section 7) |
-| Field extraction | FunctionGemma 270M in LiteRT-LM format (`model.litertlm`, 297 MB, huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM: a third-party conversion of google/functiongemma-270m-it, Gemma licence; Google publishes no official LiteRT-LM build) through `com.google.ai.edge.litertlm:litertlm-android`, one tool `create_deal`. Fallback: rules only. Its AARs declare minSdk 24 and its native libraries target API 24 to 26, so it runs on Android 10; if the runtime fails to load on a phone, that phone uses the rules only and the Debug screen says why |
+| Field extraction | FunctionGemma 270M in LiteRT-LM format (`model.litertlm`, 297 MB, huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM: a third-party conversion of google/functiongemma-270m-it, Gemma licence; Google publishes no official LiteRT-LM build) through `com.google.ai.edge.litertlm:litertlm-android`, one tool `create_deal`. Fallback: rules only. Its AARs declare minSdk 24 and its native libraries target API 24 to 26, so it runs on Android 11; if the runtime fails to load on a phone, that phone uses the rules only and the Debug screen says why |
 | Dates | Own small Kotlin parser (section 7) |
 | Photo | CameraX ImageCapture plus ML Kit image labeling, bundled model. Open issue for M6: ML Kit's common module merges INTERNET through its telemetry transport; decide before M6 (exclude the transport if labeling still works, or another on-device labeler) |
-| Haptics | `VibrationEffect.Composition` on API 30+, checked with `Vibrator.areAllPrimitivesSupported`; waveform patterns with the same rhythm on API 29 or when a primitive is missing |
+| Haptics | `VibrationEffect.Composition` on API 30+, checked with `Vibrator.areAllPrimitivesSupported`; waveform patterns with the same rhythm when a primitive is missing |
 | Keys and signing | Android Keystore EC P-256, `SHA256withECDSA`, StrongBox when available |
 | Storage | Room. Database key wrapped by a Keystore key (SQLCipher if it is quick, else plain Room for Round 2 and note it) |
-| Background | Foreground service started with `ServiceCompat.startForeground`, passing `microphone` (API 30+) and `connectedDevice` (API 29+) only where the running Android has them; WorkManager and AlarmManager for reminders |
+| Background | Foreground service started with `ServiceCompat.startForeground`, with `microphone`, plus `connectedDevice` when Bluetooth permission allows it; AlarmManager `setAndAllowWhileIdle` for reminders (no exact-alarm permission), re-armed on boot |
 | Biometric | `androidx.biometric` to open the app (optional, last) |
 | Calendar | `Intent.ACTION_INSERT` on `CalendarContract.Events`: the phone's calendar app saves it, no permission, no account |
 | Gesture (stretch) | MediaPipe gesture recognizer, approved for the stretch item only; check it adds no INTERNET before use |
 | Build | Gradle Kotlin DSL, version catalog. AGP 9 built-in Kotlin (do not apply `org.jetbrains.kotlin.android`), Kotlin 2.5 (LiteRT-LM needs 2.3+), KSP for Room, JDK 21. GitHub Actions builds a debug APK on every push (release APK in M7) |
 
-SDK levels: `minSdk 29` (Android 10 test phones; every dependency AAR declares minSdk 24 or lower and every native library targets API 27 or lower, checked Dec 19), `targetSdk 37`, `compileSdk 37.2` (Compose 1.13 needs 37.1+; set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`). Exact versions and sources for every dependency: `docs/DEPENDENCIES.md`.
+SDK levels: `minSdk 30` (Android 11; every dependency AAR declares minSdk 24 or lower and every native library targets API 27 or lower, checked Dec 19), `targetSdk 37`, `compileSdk 37.2` (Compose 1.13 needs 37.1+; set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`). Exact versions and sources for every dependency: `docs/DEPENDENCIES.md`.
 
 Package name: `com.kairos.handshake`. App name: "Handshake".
 
@@ -88,7 +88,7 @@ Manifest notes (from the Nearby Connections get-started page, for targetSdk 37):
 - `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`) on API 31+; `NEARBY_WIFI_DEVICES` (`neverForLocation`) on API 33+.
 - `ACCESS_LOCAL_NETWORK` (API 37+, needed when targeting 37 for Wi-Fi LAN).
 - `ACCESS_WIFI_STATE` and `CHANGE_WIFI_STATE` on every API level, with no `maxSdkVersion`: current Play services Nearby fails with `MISSING_PERMISSION_ACCESS_WIFI_STATE` (8032) on Android 13+ without them (seen on a real phone). Both are normal install-time permissions.
-- On Android 10 to 12 Nearby needs `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (`maxSdkVersion="32"`), granted at runtime, with Location switched on, and `BLUETOOTH`, `BLUETOOTH_ADMIN` (`maxSdkVersion="30"`). Location is never used for anything else.
+- On Android 11 and 12 Nearby needs `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` (`maxSdkVersion="32"`), granted at runtime, with Location switched on, and `BLUETOOTH`, `BLUETOOTH_ADMIN` (`maxSdkVersion="30"`). Location is never used for anything else.
 - All the above are runtime permissions where dangerous; Nearby refuses to advertise or discover until they are granted.
 - LiteRT-LM GPU backend (if used): `<uses-native-library android:name="libOpenCL.so" android:required="false"/>` and `libvndksupport.so`, inside `<application>`.
 
@@ -98,13 +98,16 @@ Model files are large and must never be committed to git (GitHub's per-file limi
 
 - Put them in `models/` at the repo root (git-ignored).
 - Write `scripts/fetch_models.sh` and `scripts/fetch_models.ps1` that download every model into `models/` with checksums printed.
-- A Gradle task copies `models/` into `app/src/main/assets/models/` for release builds only.
+- Two flavors. `lite` (under 100 MB) bundles only the core pack (VAD and speaker). `full` also bundles English, Hindi and FunctionGemma; Tamil and Kannada stay packs. A Gradle task copies those folders into assets for release builds only.
+- Model packs: `core`, `en`, `hi`, `ta`, `kn`, `llm`. Each is a zip with `manifest.json` (path, size, SHA-256 per file), made by `scripts/make_packs.sh` into `dist/packs/`. `ModelPaths.kt` holds every file's SHA-256 and the app verifies each file before using it (`PackStore`).
+- Three ways to get packs, all without INTERNET: from a nearby phone over a Nearby FILE payload (its own `P2P_POINT_TO_POINT` connection on service id `com.kairos.handshake.packs`, Wi-Fi upgrade allowed only there, never while a table runs); import of a pack zip with the system file picker (SAF), with a QR code to the GitHub Release on the Packs screen; `scripts/push_models.sh --packs ...` with adb.
+- The Packs screen shows on first run and from Settings: which packs are present and what each turns on. Without a pack the app keeps working and says what is off.
 - For debug builds, load models from `context.filesDir/models/` and add `scripts/push_models.sh` that pushes them with `adb push` (so debug installs stay fast).
 - `scripts/fetch_libs.sh` (and `.ps1`) downloads the sherpa-onnx AAR into `app/libs/` (git-ignored, checksum verified). Run it before any Gradle build; CI runs it too.
-- On first run, copy models from assets to `filesDir` once, with a progress screen.
+- On first run, copy bundled models from assets to `filesDir` once (verified), with a progress screen.
 - `ModelPaths.kt` is the only place that knows file names.
 
-Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi ASR 198 MB, FunctionGemma 297 MB. The fetch scripts pin the Hugging Face revisions and verify SHA-256 for every file that has one published.
+Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi, Tamil and Kannada ASR 189 MB each, FunctionGemma 284 MB. Pack zips: core 27.2 MB, en 131.7 MB, hi/ta/kn 197.7 MB, llm 297.2 MB. Lite release APK 58 MB. The fetch scripts pin the Hugging Face revisions and verify SHA-256 for every file that has one published.
 
 ## 6. Architecture
 
@@ -132,6 +135,8 @@ Rules:
 - Load the LLM lazily, only when a sentence passes the promise rules. Unload after 60 s idle.
 - No audio buffer may outlive its processing. No file write of audio, ever.
 - All sending goes through `Router`. `Router.broadcast` accepts only broadcast message types (`ROSTER`, `SPEAKING`); `Router.sendTo` accepts only point-to-point types and sends to exactly one endpoint. There is no relay and no fallback from one path to the other.
+- Every point-to-point message after the handshake travels sealed (`SEALED`, AES-256-GCM) under a pair key HMAC(sessionSecret, "HS-PAIR|sessionId|lowId|highId") with AAD "HS-SEAL|sessionId|from|to" (`link/Seal.kt`), so a relay or a spoofed endpoint name cannot read or change deal content.
+- Pack transfer is the one exception to the Router rule: it is not table traffic, runs on its own Nearby connection only while no table runs, and carries only model files whose SHA-256 the receiver already knows.
 
 ## 7. Pipeline details
 
@@ -145,7 +150,7 @@ Rules:
 4. The host then broadcasts `ROSTER {sessionId, members: [{id, name, pub}]}` to everyone. Members accept a roster only from the authenticated host. No pairwise QR scanning is needed.
 5. Members connect to each other directly (full mesh): for each pair of non-host members, the one with the smaller id requests the connection. Both sides send `AUTH {id, nonce}` and answer with `AUTH_PROOF {sig}` over "HS-AUTH|sessionId|peerNonce|ownId"; each side verifies against the roster key. Only authenticated links carry messages; unauthenticated connections are dropped after 15 s.
 6. Every roster member is saved as a trusted contact, for meet-again later.
-7. Before Start table and Join table, the Table screen shows "Ready to link" with a Fix button per item and blocks both buttons until the required items pass: Bluetooth on; Wi-Fi switched on (not connected to any network; required in Auto only); on Android 10 to 12 fine location granted and Location on; on 12+ Bluetooth scan, advertise and connect; on 13+ Nearby Wi-Fi devices; on 17 Local network (Auto only); Google Play services present and new enough.
+7. Before Start table and Join table, the Table screen shows "Ready to link" with a Fix button per item and blocks both buttons until the required items pass: Bluetooth on; Wi-Fi switched on (not connected to any network; required in Auto only); on Android 11 and 12 fine location granted and Location on; on 12+ Bluetooth scan, advertise and connect; on 13+ Nearby Wi-Fi devices; on 17 Local network (Auto only); Google Play services present and new enough.
 8. The link log records every Nearby call result and callback with its status code name and a timestamp, and survives Leave. The Table and Debug screens have "Copy log", with the build, Android version, phone model and radio mode at the top.
 9. Debug "Radio test": plain Nearby advertise, discover and connect between two phones (`RT.<short id>`), with test pings and round trip time, no table session. It separates radio problems from session bugs.
 
@@ -231,7 +236,7 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - **M1 Identity, table, link:** keys, Start table and Join table with QR, HMAC join and signed member auth, roster, broadcast vs point-to-point router with unit test. Debug screen shows the roster, sends a test message to one chosen member and a SPEAKING ping to all.
 - **M2 Audio:** AudioCapture, VAD, enrollment, speaker check, English ASR, all visible live on the Debug screen. Quiet-room test: three people, each phone should keep only its owner (SPEAKING overlap rule).
 - **M3 Extract:** PromiseRules with unit tests, DateParser with unit tests, FunctionGemma `create_deal`, fallback path. Debug screen shows the decision for each sentence.
-- **M3.5 Android 10 and link:** minSdk 29, waveform haptics below API 30, `ServiceCompat` foreground start, Nearby `NON_DISRUPTIVE` with a Bluetooth only mode, Ready to link checks, link log with status codes and Copy log, Radio test, build info on Debug. Gate for M4: on 3 Android 10 phones in airplane mode the table forms and an A to B test message never reaches C.
+- **M3.5 Android 11 and link:** minSdk 30 (was 29 for a while), `ServiceCompat` foreground start, Nearby `NON_DISRUPTIVE` with a Bluetooth only mode, Ready to link checks, link log with status codes and Copy log, Radio test, build info on Debug. Gate for M4: on 3 phones in airplane mode the table forms and an A to B test message never reaches C.
 - **M4 Deal:** DRAFT, FIX, TAP, signing, verifying, Room, DealCard UI, DEAL haptic. End to end: spoken promise to signed card on the two phones in the deal, nothing on the third. Receiver resolution and "To whom?".
 - **M5 Remind and done:** reminders, DONE flow, meet-again (only the two people in the deal), REMIND and DONE haptics, then "Add to calendar" on each card.
 - **M6 Languages and should-haves:** Hindi, Tamil and Kannada packs with a per-owner language setting and import from phone storage, Tamil/Tanglish/Kannada/Kanglish rules, photo attach. Stretch: thumbs up to accept.
@@ -242,7 +247,7 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - Unit tests: PromiseRules, DateParser, canonical bytes, sign and verify, HMAC join, message codec, Router (deal messages reach one endpoint only), receiver resolution, SPEAKING overlap rule.
 - `docs/TEST_RESULTS.md`: 50 promises and 50 ordinary sentences, quiet room and canteen. Record correct cards, missed promises, false cards, wrong speaker, average seconds from end of sentence to card. Report real numbers only.
 - Before each milestone hand-off: `./gradlew lint test assembleDebug` must pass.
-- Phone tests run on Android 10 phones in airplane mode with Bluetooth on, Wi-Fi switched on but not connected, and Location on, in both radio modes. Confirm the build on each phone first: Debug shows versionName, versionCode and build time.
+- Phone tests run on Android 11+ phones in airplane mode with Bluetooth on, Wi-Fi switched on but not connected, and Location on (11 and 12), in both radio modes. Confirm the build on each phone first: Debug shows versionName, versionCode and build time.
 
 ## 12. Working rules for the agent
 
@@ -263,3 +268,38 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - LICENSE: Apache-2.0.
 - `.gitignore` covers `models/`, keystores, `local.properties`, build outputs and `.claude/settings.local.json`.
 - Commit after each working step with a clear message. Never rewrite history.
+
+## 14. Platform rules (checked Dec 20, 2026)
+
+- 16 KB pages: every `.so` must have ELF LOAD alignment 16 KB and the APK must pass `zipalign -c -P 16 -v 4`. https://developer.android.com/guide/practices/page-sizes
+- Edge-to-edge is enforced at targetSdk 35 and the opt-out is gone at 36: draw behind system bars and pad with insets. https://developer.android.com/develop/ui/views/layout/edge-to-edge
+- Predictive back is on at targetSdk 36: no `onBackPressed` overrides. https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture
+- Android 17 (targetSdk 37): Wi-Fi LAN needs `ACCESS_LOCAL_NETWORK`; native libraries loaded with `System.load` must be read-only; orientation and resize limits are ignored on large screens. https://developer.android.com/about/versions/17/behavior-changes-17
+- Foreground services (Android 14+): a `microphone` service needs RECORD_AUDIO granted before `startForeground` and can start only from a visible app or a user action; `connectedDevice` needs a Bluetooth runtime permission or CHANGE_WIFI_STATE. Android 15 blocks microphone services from BOOT_COMPLETED. https://developer.android.com/develop/background-work/services/fgs/service-types
+- Notifications need POST_NOTIFICATIONS at runtime on Android 13+. https://developer.android.com/develop/ui/views/notifications/notification-permission
+- Alarms without SCHEDULE_EXACT_ALARM: `set`, `setAndAllowWhileIdle` (may be late, more so on 12+), `setWindow`. Alarms are cleared on reboot: re-arm on BOOT_COMPLETED. https://developer.android.com/develop/background-work/services/alarms/schedule
+- Calendar insert with `Intent.ACTION_INSERT` on `CalendarContract.Events.CONTENT_URI` needs no permission; declare a `<queries>` intent (action INSERT, mimeType `vnd.android.cursor.dir/event`) for package visibility and catch ActivityNotFoundException. https://developer.android.com/identity/providers/calendar-provider#intents
+- Package visibility (Android 11+): any intent target we query must be in `<queries>`. https://developer.android.com/training/package-visibility
+- Storage Access Framework (`OpenDocument`) needs no storage permission. https://developer.android.com/training/data-storage/shared/documents-files
+- Nearby FILE payloads on Android 11 and 12 need READ_EXTERNAL_STORAGE (maxSdk 32) to read the received file. https://developers.google.com/nearby/connections/android/exchange-data
+- Nearby endpoint names and service ids are not authenticated, and an app can relay a connection (NDSS 2025 "Nearby Threats"): authenticate members with our own keys and seal content end to end. https://developers.google.com/nearby/connections/overview
+- Haptics: a composition with an unsupported primitive plays nothing; check `areAllPrimitivesSupported` first. https://developer.android.com/develop/ui/views/haptics/custom-haptic-effects
+- Keystore: StrongBox is optional; on StrongBoxUnavailableException generate without it. https://developer.android.com/privacy-and-security/keystore
+- Reduce APK size: split heavy models out of the APK (our packs) and keep only needed ABIs. https://developer.android.com/topic/performance/reduce-apk-size
+
+## 15. Known issues and decisions
+
+- minSdk is 30 (Android 11). Android 10 phones get a parse error; expected.
+- The app is dark only: system bar icons are forced light (`SystemBarStyle.dark`). A light theme is not planned for Round 2.
+- Direct messages are sealed end to end (AES-GCM, pair key from the session secret). Fixes the relay and spoofing findings of the NDSS "Nearby Threats" paper. Range extension by a relay is not prevented (known limitation).
+- Pack transfer uses its own Nearby connection with Wi-Fi upgrade allowed, only while no table runs, so the table's NON_DISRUPTIVE rule still holds.
+- Reminders use inexact `setAndAllowWhileIdle`: they can be minutes late in Doze. Date-only deals remind at 9:00; deals with a clock time also remind one hour before.
+- Meet-again works through the table: when the two phones link again (same table), each sends a sealed PING with its open deal ids and both notify. Discovery outside a table is not done in Round 2.
+- Hindi, Tamil and Kannada ASR write their own scripts: `Text.normalize` keeps letters of every script. The rules for these languages are in `extract/IndicRules.kt`, marked to be checked by a native speaker.
+- FunctionGemma runs only for English. Hindi, Tamil and Kannada cards come from the rules and the date parser.
+- English ASR sometimes writes "to morrow": normalised to "tomorrow".
+- The rules fallback drops the action verb; `Extractor.withVerb` puts the verb said before the item back ("bring the motor driver").
+- Self-test clips are synthetic (espeak-ng). Indic espeak voices are poor, so Indic self-test numbers say little about real speech.
+- The CI workflow (`.github/workflows/build.yml`) is not pushed: the gh token lacks the `workflow` scope. Push it after `gh auth refresh -s workflow`.
+- Photo attach (ML Kit) is not done: ML Kit's common module merges INTERNET through its telemetry transport. Thumbs-up gesture (stretch) is not done.
+

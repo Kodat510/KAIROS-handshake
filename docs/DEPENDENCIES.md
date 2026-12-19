@@ -17,7 +17,7 @@ M0 only uses the "Build and core" group. The rest are added in the milestone nam
 | KSP (for Room) | `com.google.devtools.ksp` 2.3.16 (KSP 2.3+ is not tied to a Kotlin version) | https://developer.android.com/build/migrate-to-ksp |
 | compileSdk | 37.2, set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`. Compose 1.13 (BOM 2026.12.00) needs 37.1 or newer | SDK manager `repository2-3.xml`, Gradle error from Compose AAR metadata |
 | targetSdk | 37 (latest stable; 38 is still beta; AGP 9.5 supports up to 37) | same |
-| minSdk | 29 (Android 10 test phones) | CLAUDE.md section 4; minimum SDK of every dependency checked below |
+| minSdk | 30 (Android 11) | CLAUDE.md section 4; minimum SDK of every dependency checked below |
 
 ### Minimum SDK check (Dec 19, 2026)
 
@@ -34,7 +34,7 @@ Read from each AAR's `AndroidManifest.xml` and from the Android note (`NT_VERSIO
 | Activity, Lifecycle, Navigation, Core | 23 to 24 | none |
 | ML Kit image labeling | not a dependency yet (M6) | |
 
-All native libraries use only the `LIBC` and `LIBC_N` symbol versions, so none needs more than API 29. None of these needs a higher API than 29.
+All native libraries use only the `LIBC` and `LIBC_N` symbol versions, so none needs more than API 29. None of these needs a higher API than 30 (our minSdk).
 
 Why Kotlin 2.5.0 and not the 2.2.10 that AGP 9.5 bundles: LiteRT-LM 0.17 and newer need Kotlin 2.3 or newer (LiteRT-LM getting started doc). Putting the 2.5.0 Compose plugin on the build classpath makes AGP use KGP 2.5.0.
 
@@ -63,13 +63,17 @@ Why Kotlin 2.5.0 and not the 2.2.10 that AGP 9.5 bundles: LiteRT-LM 0.17 and new
 
 Not used: ML Kit barcode scanning (`com.google.mlkit:barcode-scanning:17.3.0`). Its dependency `com.google.android.datatransport:transport-backend-cct:2.3.3` (usage telemetry) merges `android.permission.INTERNET`, found by `scripts/check_no_internet.sh`. ZXing decodes the QR instead.
 
-The Nearby manifest permissions are listed in the official get-started page and copied into `AndroidManifest.xml`. With targetSdk 37 the list includes `ACCESS_LOCAL_NETWORK` (API 37+). It also includes location permissions limited to API 32 and below, because Nearby needs them on Android 10 to 12 (with Location switched on). `ACCESS_WIFI_STATE` and `CHANGE_WIFI_STATE` are requested on every API level: without them current Play services Nearby fails with `MISSING_PERMISSION_ACCESS_WIFI_STATE` (8032).
+The Nearby manifest permissions are listed in the official get-started page and copied into `AndroidManifest.xml`. With targetSdk 37 the list includes `ACCESS_LOCAL_NETWORK` (API 37+). It also includes location permissions limited to API 32 and below, because Nearby needs them on Android 11 and 12 (with Location switched on). `ACCESS_WIFI_STATE` and `CHANGE_WIFI_STATE` are requested on every API level: without them current Play services Nearby fails with `MISSING_PERMISSION_ACCESS_WIFI_STATE` (8032).
 
 Options as used, checked with `javap` on `play-services-nearby-19.5.1.aar`:
 - `AdvertisingOptions.Builder`: `setStrategy`, `setConnectionType(int)`, `setLowPower(boolean)`; `setDisruptiveUpgrade` is `@Deprecated` (replaced by `setConnectionType`).
 - `DiscoveryOptions.Builder`: `setStrategy`, `setLowPower(boolean)`.
 - `ConnectionOptions.Builder`: `setConnectionType(int)`, `setLowPower(boolean)`; passed to `requestConnection(name, endpointId, callback, options)`.
 - `ConnectionType`: `BALANCED`, `DISRUPTIVE`, `NON_DISRUPTIVE`. We always pass `NON_DISRUPTIVE`. There is no public method to pick mediums or turn off bandwidth upgrades except `setLowPower(true)` (low-power mediums such as BLE only), used in the Bluetooth only radio mode.
+- Payloads: `Payload.fromBytes`, `Payload.fromFile(ParcelFileDescriptor)`, `setSensitive(boolean)`, `setFileName(String)`; `Payload.File.asUri()` and `asParcelFileDescriptor()` (`asJavaFile()` is deprecated). `ConnectionsClient.MAX_BYTES_DATA_SIZE` is 1047552.
+- `PayloadTransferUpdate.Status` has `SUCCESS`, `FAILURE`, `IN_PROGRESS`, `CANCELED`. Some guides name an `ERROR` status: it does not exist in 19.5.1.
+- Pack transfer: `Strategy.P2P_POINT_TO_POINT` with `ConnectionType.DISRUPTIVE` on its own service id, so files can move over Wi-Fi; only while no table runs. Receiving a FILE payload on Android 11 and 12 needs `READ_EXTERNAL_STORAGE` (maxSdk 32).
+- Security: endpoint names and service ids are not authenticated, and an app can relay a connection (NDSS 2025, "Nearby Threats: Reversing, Analyzing, and Attacking Google's 'Nearby Connections' on Android"). We authenticate members with our own keys and seal every direct message with AES-256-GCM.
 - Play services check: `GoogleApiAvailability.isGooglePlayServicesAvailable` from `play-services-base` (already on the classpath through Nearby and LiteRT-LM).
 
 ## Audio (M2, M6)
@@ -114,7 +118,9 @@ API as used (checked against the 0.21.0 AAR with `javap`): `Engine(EngineConfig(
 | Silero VAD | `silero_vad.onnx` | 0.6 MB | https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models |
 | Speaker embedding | `wespeaker_en_voxceleb_resnet34_LM.onnx` | 26.5 MB | https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models (the misspelling is in the real tag) |
 | English ASR | `sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8` | 104 MB archive | https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models |
-| Hindi ASR | `hi/model.int8.onnx` + shared root `tokens.txt` | 198 MB | https://huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx |
+| Hindi ASR | `hi/model.int8.onnx` + shared root `tokens.txt` | 189 MB | https://huggingface.co/NiranjanYadavIN/indicconformer-sherpa-onnx (revision `dc0fe4b4f11c4970a76b2935a4191d7da3d128cc`; Apache-2.0 repo, AI4Bharat IndicConformer MIT) |
+| Tamil ASR | `ta/model.int8.onnx` (SHA-256 `abb7b59d706b8d27ba3fb5e5e3db7671c9e1a09bf7bc6122de507c60030e65fb`) + shared `tokens.txt` | 189 MB | same repo and revision |
+| Kannada ASR | `kn/model.int8.onnx` (SHA-256 `b226ce7e4ea35b0dd66991964bd00e011b6b14b0fcdf4f7d1cccd777781c94dc`) + shared `tokens.txt` | 189 MB | same repo and revision |
 | FunctionGemma 270M | `model.litertlm` | 297 MB | https://huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM (third-party conversion of https://huggingface.co/google/functiongemma-270m-it, Gemma licence) |
 
 The English ASR choice is provisional. M2 compares it with `sherpa-onnx-moonshine-base-en-quantized-2026-02-27` (111 MB) on Indian-accented speech and keeps the better one.
@@ -125,3 +131,12 @@ The English ASR choice is provisional. M2 compares it with `sherpa-onnx-moonshin
 |---|---|---|---|
 | Space Grotesk (variable) | `space_grotesk.ttf` | SIL OFL 1.1 | https://github.com/google/fonts/tree/main/ofl/spacegrotesk |
 | Inter (variable) | `inter.ttf` | SIL OFL 1.1 | https://github.com/google/fonts/tree/main/ofl/inter |
+
+The IndicConformer models load with the same sherpa-onnx config as English (`OfflineNemoEncDecCtcModelConfig`, greedy search): checked Dec 20 with sherpa-onnx 2.0.4 (Python, same version as the AAR) on synthetic clips; each writes its own script. The shared `tokens.txt` (SHA-256 `ee60967630213f31951817ac8b402b92ec18cce80718a24a49b388e56672dfb2`, 5633 tokens) is the same file for all three.
+
+## Packaging
+
+- `packaging.jniLibs.useLegacyPackaging = true`: native libraries are stored compressed (smaller download) and extracted at install. Every `.so` is still built with 16 KB ELF alignment.
+- Flavors `lite` (core pack bundled) and `full` (core, English, Hindi, FunctionGemma bundled). Debug builds add the `x86_64` ABI for the emulator; release builds are `arm64-v8a` only.
+- Self-test clips: `scripts/make_selftest.sh` makes them with espeak-ng (GPL-3.0, a build-time tool only, nothing of it ships except the generated audio) and ffmpeg.
+
