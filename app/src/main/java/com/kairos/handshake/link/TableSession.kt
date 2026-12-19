@@ -54,6 +54,7 @@ class TableSession(
     private var hostId: String? = null
     private var hostEndpoint: String? = null
     private var joinNonce: String? = null
+    private var hostRetryPending = false
     private var roster: List<RosterMember> = emptyList()
 
     private val endpointNames = HashMap<String, String>()
@@ -122,8 +123,14 @@ class TableSession(
         val sid = sessionId ?: return
         if (!endpointName.startsWith("$sid.")) return
         endpointNames[endpointId] = endpointName
-        if (phase == Phase.JOINING && endpointName == "$sid.$HOST_TAG" && hostEndpoint == null) {
+        if (phase == Phase.JOINING && endpointName == "$sid.$HOST_TAG") {
+            // A host found again under a new endpoint id replaces the old one, unless we are already linked.
+            val current = hostEndpoint
+            if (current != null && (current == endpointId || current in connected || current in requested)) return
+            log("Found ${invite?.hostName}'s table, connecting")
             hostEndpoint = endpointId
+            // Discovering while connecting makes Bluetooth connections fail on many phones.
+            link.stopDiscovery()
             request(endpointId)
         } else {
             maybeConnectMember(endpointId)
@@ -131,7 +138,10 @@ class TableSession(
     }
 
     override fun onEndpointLost(endpointId: String) {
-        if (endpointId !in connected) requested.remove(endpointId)
+        if (endpointId in connected) return
+        requested.remove(endpointId)
+        endpointNames.remove(endpointId)
+        if (endpointId == hostEndpoint && phase == Phase.JOINING) hostEndpoint = null
     }
 
     override fun onConnectionInitiated(endpointId: String, endpointName: String) {
@@ -146,6 +156,7 @@ class TableSession(
 
     override fun onConnected(endpointId: String) {
         connected += endpointId
+        requested.remove(endpointId)
         schedule(AUTH_TIMEOUT_MS) {
             if (endpointId in connected && router.memberAt(endpointId) == null) {
                 drop(endpointId, "authentication timed out")
@@ -158,19 +169,16 @@ class TableSession(
                 router.sendHandshake(endpointId, Challenge(nonce))
             }
             endpointId == hostEndpoint -> Unit // wait for CHALLENGE
-            else -> {
-                val nonce = newNonce()
-                authNonces[endpointId] = nonce
-                router.sendHandshake(endpointId, Auth(me.id, nonce))
-            }
+            else -> sendAuth(endpointId)
         }
     }
 
     override fun onConnectionFailed(endpointId: String) {
         requested.remove(endpointId)
         if (endpointId == hostEndpoint && phase == Phase.JOINING) {
-            log("Could not reach the host, retrying")
-            schedule(RETRY_MS) { if (phase == Phase.JOINING && endpointId == hostEndpoint) request(endpointId) }
+            retryHost()
+        } else {
+            retryMember(endpointId)
         }
     }
 
@@ -184,8 +192,10 @@ class TableSession(
         val member = router.unbindEndpoint(endpointId)
         if (member != null) log("${nameOf(member)} disconnected")
         if (endpointId == hostEndpoint && phase == Phase.JOINING) {
-            hostEndpoint = null
             joinNonce = null
+            retryHost()
+        } else {
+            retryMember(endpointId)
         }
         publishLinks()
     }
@@ -265,6 +275,7 @@ class TableSession(
         router.bind(welcome.hostId, endpointId)
         _state.update { it.copy(phase = Phase.JOINED, hostId = welcome.hostId) }
         link.startAdvertising(myEndpointName)
+        link.startDiscovery() // find the other members for the mesh
         log("Joined ${table.hostName}'s table")
         publishLinks()
     }
@@ -301,6 +312,8 @@ class TableSession(
             return drop(endpointId, "AUTH id does not match the endpoint")
         }
         claimedIds[endpointId] = auth.id
+        // Their AUTH can arrive before our own connected callback: answer with ours first.
+        if (endpointId !in authNonces) sendAuth(endpointId)
         router.sendHandshake(endpointId, AuthProof(signer.sign(Proofs.authSig(sid, auth.nonce, me.id))))
     }
 
@@ -330,6 +343,33 @@ class TableSession(
         if (me.id < member.id) request(endpointId) // the larger id waits for the incoming request
     }
 
+    private fun sendAuth(endpointId: String) {
+        if (endpointId in authNonces) return
+        val nonce = newNonce()
+        authNonces[endpointId] = nonce
+        router.sendHandshake(endpointId, Auth(me.id, nonce))
+    }
+
+    /** One pending retry at a time: discover the host again, it may come back under a new endpoint id. */
+    private fun retryHost() {
+        if (hostRetryPending) return
+        hostRetryPending = true
+        hostEndpoint = null
+        log("Could not reach the host, retrying")
+        schedule(RETRY_MS) {
+            hostRetryPending = false
+            if (phase == Phase.JOINING && hostEndpoint == null) {
+                link.stopDiscovery()
+                link.startDiscovery()
+            }
+        }
+    }
+
+    private fun retryMember(endpointId: String) {
+        if (phase != Phase.JOINED || endpointId !in endpointNames) return
+        schedule(RETRY_MS) { maybeConnectMember(endpointId) }
+    }
+
     private fun request(endpointId: String) {
         requested += endpointId
         link.requestConnection(myEndpointName, endpointId)
@@ -355,6 +395,7 @@ class TableSession(
         hostId = null
         hostEndpoint = null
         joinNonce = null
+        hostRetryPending = false
         roster = emptyList()
         listOf(endpointNames, hostChallenges, authNonces, claimedIds, waitingAuth).forEach { it.clear() }
         connected.clear()

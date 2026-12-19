@@ -1,11 +1,13 @@
 package com.kairos.handshake.link
 
 import android.content.Context
+import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.nearby.Nearby
 import com.google.android.gms.nearby.connection.AdvertisingOptions
 import com.google.android.gms.nearby.connection.ConnectionInfo
 import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback
 import com.google.android.gms.nearby.connection.ConnectionResolution
+import com.google.android.gms.nearby.connection.ConnectionsStatusCodes
 import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo
 import com.google.android.gms.nearby.connection.DiscoveryOptions
 import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback
@@ -25,7 +27,12 @@ class NearbyLink(context: Context) : LinkControl {
         }
 
         override fun onConnectionResult(endpointId: String, resolution: ConnectionResolution) {
-            if (resolution.status.isSuccess) events?.onConnected(endpointId) else events?.onConnectionFailed(endpointId)
+            if (resolution.status.isSuccess) {
+                events?.onConnected(endpointId)
+            } else {
+                events?.onLinkError("Connection to $endpointId failed: ${describe(resolution.status.statusCode)}")
+                events?.onConnectionFailed(endpointId)
+            }
         }
 
         override fun onDisconnected(endpointId: String) {
@@ -54,19 +61,25 @@ class NearbyLink(context: Context) : LinkControl {
     override fun startAdvertising(endpointName: String) {
         val options = AdvertisingOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()
         client.startAdvertising(endpointName, TableSession.SERVICE_ID, lifecycle, options)
-            .addOnFailureListener { events?.onLinkError("Advertising failed: ${it.message}") }
+            .addOnFailureListener { events?.onLinkError("Advertising failed: ${describe(it)}") }
     }
 
     override fun startDiscovery() {
         val options = DiscoveryOptions.Builder().setStrategy(Strategy.P2P_CLUSTER).build()
         client.startDiscovery(TableSession.SERVICE_ID, discovery, options)
-            .addOnFailureListener { events?.onLinkError("Discovery failed: ${it.message}") }
+            .addOnFailureListener { events?.onLinkError("Discovery failed: ${describe(it)}") }
     }
+
+    override fun stopDiscovery() = client.stopDiscovery()
 
     override fun requestConnection(localEndpointName: String, endpointId: String) {
         client.requestConnection(localEndpointName, endpointId, lifecycle)
             .addOnFailureListener {
-                events?.onLinkError("Connection request failed: ${it.message}")
+                // Already linked at the radio level: the lifecycle callback reports the result.
+                if ((it as? ApiException)?.statusCode == ConnectionsStatusCodes.STATUS_ALREADY_CONNECTED_TO_ENDPOINT) {
+                    return@addOnFailureListener
+                }
+                events?.onLinkError("Connection request to $endpointId failed: ${describe(it)}")
                 events?.onConnectionFailed(endpointId)
             }
     }
@@ -89,6 +102,11 @@ class NearbyLink(context: Context) : LinkControl {
 
     override fun send(endpointId: String, bytes: ByteArray) {
         client.sendPayload(endpointId, Payload.fromBytes(bytes))
-            .addOnFailureListener { events?.onLinkError("Send failed: ${it.message}") }
+            .addOnFailureListener { events?.onLinkError("Send failed: ${describe(it)}") }
     }
+
+    private fun describe(error: Exception): String =
+        (error as? ApiException)?.let { describe(it.statusCode) } ?: error.message.orEmpty()
+
+    private fun describe(code: Int): String = "${ConnectionsStatusCodes.getStatusCodeString(code)} ($code)"
 }

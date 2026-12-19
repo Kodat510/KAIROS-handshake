@@ -9,11 +9,14 @@ import org.junit.Test
 class TableSessionTest {
     private val net = FakeNearby()
 
-    private inner class Phone(name: String) {
+    private inner class Phone(name: String, retries: Boolean = false) {
         val signer = TestSigner()
         val identity: LocalIdentity = testIdentity(name, signer)
         val node = net.node(name)
-        val session = TableSession(node, signer, { identity }, schedule = { _, _ -> })
+        // With retries on, short delays (retries) run; the auth timeout never fires.
+        val session = TableSession(node, signer, { identity }, schedule = { delay, action ->
+            if (retries && delay < TableSession.AUTH_TIMEOUT_MS) net.later(action)
+        })
             .also { node.events = it }
         val state get() = session.state.value
     }
@@ -61,6 +64,18 @@ class TableSessionTest {
         assertEquals(setOf("Arun", "Chitra"), net.deliveries.map { it.to }.toSet())
         assertTrue(net.deliveries.all { it.type == "SPEAKING" && it.from == "Priya" })
         assertTrue(listOf(a, c).all { p -> p.state.log.any { it.text == "RX SPEAKING from Priya" } })
+    }
+
+    @Test fun joinerRetriesWhenTheFirstConnectionFails() {
+        val host = Phone("Arun", retries = true)
+        val joiner = Phone("Priya", retries = true)
+        val invite = host.session.startTable()
+        net.failNextRequestTo += "Arun"
+        joiner.session.join(invite)
+        net.run()
+        assertTrue(joiner.state.log.any { it.text == "Could not reach the host, retrying" })
+        assertEquals(Phase.JOINED, joiner.state.phase)
+        assertEquals(setOf(host.identity.id), joiner.state.linked)
     }
 
     @Test fun joinerWithWrongSecretGetsNoRoster() {

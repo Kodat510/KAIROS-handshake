@@ -13,6 +13,12 @@ class FakeNearby {
     private val accepted = HashSet<Pair<String, String>>()
     val deliveries = mutableListOf<Delivery>()
 
+    /** Node ids whose next incoming connection request fails, as a flaky radio would. */
+    val failNextRequestTo = HashSet<String>()
+
+    /** Runs [action] after everything already queued, standing in for a delayed retry. */
+    fun later(action: () -> Unit) = post(action)
+
     fun node(id: String): Node = Node(id).also { nodes[id] = it }
 
     fun run() {
@@ -45,8 +51,16 @@ class FakeNearby {
             }
         }
 
+        override fun stopDiscovery() {
+            discovering = false
+        }
+
         override fun requestConnection(localEndpointName: String, endpointId: String) {
             val target = nodes.getValue(endpointId)
+            if (failNextRequestTo.remove(endpointId)) {
+                post { events.onConnectionFailed(endpointId) }
+                return
+            }
             post { target.events.onConnectionInitiated(id, localEndpointName) }
             post { events.onConnectionInitiated(endpointId, target.advertisedName ?: endpointId) }
         }

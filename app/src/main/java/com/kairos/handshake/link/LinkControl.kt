@@ -4,6 +4,7 @@ package com.kairos.handshake.link
 interface LinkControl : Transport {
     fun startAdvertising(endpointName: String)
     fun startDiscovery()
+    fun stopDiscovery()
     fun requestConnection(localEndpointName: String, endpointId: String)
     fun acceptConnection(endpointId: String)
     fun rejectConnection(endpointId: String)
