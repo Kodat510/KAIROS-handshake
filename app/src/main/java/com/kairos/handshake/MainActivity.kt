@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.kairos.handshake.remind.Notifier
+import kotlinx.coroutines.launch
 import com.kairos.handshake.ui.nav.HandshakeNavHost
 import com.kairos.handshake.ui.theme.HandshakeTheme
 
@@ -22,6 +23,10 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         if (savedInstanceState == null) openFrom(intent)
+        // Debug builds: `adb shell am start -n com.kairos.handshake/.MainActivity --ez selftest true`.
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("selftest", false) == true) {
+            container.scope.launch { container.selfTest.run() }
+        }
         setContent {
             HandshakeTheme {
                 HandshakeNavHost(container)

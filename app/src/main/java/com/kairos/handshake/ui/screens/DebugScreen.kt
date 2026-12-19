@@ -241,6 +241,9 @@ fun DebugScreen(container: AppContainer, onBack: () -> Unit) {
         }
 
         HorizontalDivider()
+        SelfTestSection(container)
+
+        HorizontalDivider()
         LinkLogView(stringResource(R.string.debug_log), state.log, radio)
 
         HorizontalDivider()
@@ -252,5 +255,33 @@ fun DebugScreen(container: AppContainer, onBack: () -> Unit) {
             Text(stringResource(line, rel), style = MonoSmall)
         }
         SecondaryAction(stringResource(R.string.action_back), onBack)
+    }
+}
+
+@Composable
+private fun SelfTestSection(container: AppContainer) {
+    val test by container.selfTest.state.collectAsStateWithLifecycle()
+    Text(stringResource(R.string.debug_selftest), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.debug_selftest_help), style = MonoSmall)
+    OutlinedButton(onClick = { container.scope.launch { container.selfTest.run() } }, enabled = !test.running) {
+        Text(stringResource(if (test.running) R.string.debug_selftest_running else R.string.debug_selftest_run))
+    }
+    if (test.total > 0) {
+        Text(
+            stringResource(R.string.debug_selftest_summary, test.results.count { it.pass }, test.results.size, test.done, test.total),
+            style = MonoSmall,
+        )
+    }
+    if (test.skipped.isNotEmpty()) Text(stringResource(R.string.debug_selftest_skipped, test.skipped.joinToString()), style = MonoSmall)
+    test.results.forEach { r ->
+        Text(
+            stringResource(
+                R.string.debug_selftest_line,
+                if (r.pass) stringResource(R.string.debug_selftest_pass) else stringResource(R.string.debug_selftest_fail),
+                r.clip, r.heard, r.item ?: "-", r.asrMs,
+            ),
+            style = MonoSmall,
+            color = if (r.pass) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+        )
     }
 }

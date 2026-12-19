@@ -32,6 +32,7 @@ import com.kairos.handshake.link.RadioTest
 import com.kairos.handshake.link.RosterMember
 import com.kairos.handshake.link.TableSession
 import com.kairos.handshake.listen.ListenPipeline
+import com.kairos.handshake.listen.SelfTest
 import com.kairos.handshake.packs.NearbyPackLink
 import com.kairos.handshake.packs.PackStore
 import com.kairos.handshake.listen.OverlapRule
@@ -117,9 +118,14 @@ class AppContainer(context: Context) {
     /** FunctionGemma, loaded only when a sentence passes the promise rules. */
     val llm = FunctionGemma(ModelPaths.file(appContext.filesDir, ModelPaths.LLM), appContext.cacheDir, scope)
 
+    private val extractor by lazy { Extractor(llm) }
+
+    /** Debug > Self-test: bundled clips through VAD, speech model and extractor. */
+    val selfTest by lazy { SelfTest(appContext.assets, appContext.filesDir, models, extractor) }
+
     val extraction: ExtractionFeed by lazy {
         ExtractionFeed(
-            extractor = Extractor(llm),
+            extractor = extractor,
             sentences = listen.heard.map { it.text to it.startMs },
             rosterNames = { table.state.value.roster.filter { it.id != identity.deviceId }.map { it.name } },
             lang = { language.value },

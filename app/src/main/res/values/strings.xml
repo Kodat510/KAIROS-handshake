@@ -263,4 +263,13 @@
     <string name="lang_hi">Hindi</string>
     <string name="lang_ta">Tamil</string>
     <string name="lang_kn">Kannada</string>
+    <string name="debug_selftest">Self-test</string>
+    <string name="debug_selftest_help">Runs the bundled synthetic clips through voice detection, the speech model and the extractor. No microphone. Languages without a speech pack are skipped.</string>
+    <string name="debug_selftest_run">Run self-test</string>
+    <string name="debug_selftest_running">Running</string>
+    <string name="debug_selftest_summary">Passed %1$d of %2$d (%3$d of %4$d clips done)</string>
+    <string name="debug_selftest_skipped">Skipped, no speech pack: %1$s</string>
+    <string name="debug_selftest_line">%1$s %2$s heard \"%3$s\" item %4$s, ASR %5$d ms</string>
+    <string name="debug_selftest_pass">PASS</string>
+    <string name="debug_selftest_fail">FAIL</string>
 </resources>
