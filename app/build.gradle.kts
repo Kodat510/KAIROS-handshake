@@ -20,11 +20,31 @@ android {
         targetSdk = 37
         versionCode = 2
         versionName = "0.1.0"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    // Release signing reads ~/.gradle/gradle.properties. Without those properties
+    // (CI, a fresh clone) the release APK is built unsigned instead of failing.
+    val releaseStore = providers.gradleProperty("HANDSHAKE_RELEASE_STORE_FILE").orNull
+    signingConfigs {
+        if (releaseStore != null && file(releaseStore).exists()) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = providers.gradleProperty("HANDSHAKE_RELEASE_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("HANDSHAKE_RELEASE_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("HANDSHAKE_RELEASE_KEY_PASSWORD").get()
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.findByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -43,6 +63,8 @@ android {
         abortOnError = true
         // Version-bump hints are expected while we pin versions on purpose.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        // arm64-v8a only on purpose: the target is phones, and the native model runtimes ship arm64 builds.
+        disable += "ChromeOsAbiSupport"
     }
 }
 
