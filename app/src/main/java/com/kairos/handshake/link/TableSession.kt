@@ -46,6 +46,9 @@ class TableSession(
 
     val router = Router(link)
 
+    /** SPEAKING events from authenticated members, with the local time they arrived. */
+    var onSpeaking: ((memberId: String, message: Speaking, receivedAt: Long) -> Unit)? = null
+
     private val _state = MutableStateFlow(TableState())
     val state: StateFlow<TableState> = _state.asStateFlow()
 
@@ -217,6 +220,7 @@ class TableSession(
             is Auth -> onAuth(endpointId, message)
             is AuthProof -> onAuthProof(endpointId, message)
             is Roster -> onRosterMessage(endpointId, message)
+            is Speaking -> if (from != null) onSpeaking?.invoke(from, message, clock())
             // Everything else is only accepted from an authenticated member.
             else -> if (from == null) log("Ignored ${typeOf(message)}: endpoint not authenticated")
         }

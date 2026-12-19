@@ -6,7 +6,7 @@ Handshake is an offline Android app for people sitting at the same table. When s
 
 Everything runs on the phones, in airplane mode with only Bluetooth and Wi-Fi on. There is no server, no account and no internet permission. Audio and transcripts are never saved, and each phone only listens to its own owner's voice.
 
-**Status:** in active development. Done: app shell, table linking over Nearby with signed join. Next: on-device voice pipeline.
+**Status:** in active development. Done: app shell, table linking over Nearby with signed join, on-device voice pipeline (voice enrollment, owner-only speech, English speech to text). Next: turning promises into deal fields.
 
 ## Demo
 
@@ -71,6 +71,8 @@ Exact versions and where they come from: [docs/DEPENDENCIES.md](docs/DEPENDENCIE
 Requirements: JDK 21 and the Android SDK with platform `android-37.2` and build-tools `37.0.0`. Point Gradle at the SDK with `ANDROID_HOME` or a `local.properties` file containing `sdk.dir=/path/to/Android/Sdk`.
 
 ```bash
+scripts/fetch_libs.sh                   # sherpa-onnx AAR (no Maven artifact), checksum verified
+# Windows: powershell -ExecutionPolicy Bypass -File scripts\fetch_libs.ps1
 ./gradlew lint test assembleDebug
 scripts/check_no_internet.sh            # fails if the APK requests INTERNET
 
@@ -94,7 +96,7 @@ Debug builds read models from the app's private files folder. After installing, 
 scripts/push_models.sh -s <serial>
 ```
 
-Release builds (`./gradlew assembleRelease`) bundle the `models/` folder into the APK.
+Release builds (`./gradlew assembleRelease`) bundle the `models/` folder into the APK and copy it into app storage once, on first launch. Release signing reads `HANDSHAKE_RELEASE_*` properties from `~/.gradle/gradle.properties`; without them the release APK is built unsigned.
 
 ## Privacy
 

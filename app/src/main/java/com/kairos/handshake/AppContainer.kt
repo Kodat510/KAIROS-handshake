@@ -3,12 +3,20 @@ package com.kairos.handshake
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import com.kairos.handshake.audio.AudioCapture
+import com.kairos.handshake.audio.Enroller
+import com.kairos.handshake.audio.ModelHub
+import com.kairos.handshake.audio.VoiceStore
 import com.kairos.handshake.data.AppDatabase
 import com.kairos.handshake.data.Contact
 import com.kairos.handshake.identity.IdentityStore
 import com.kairos.handshake.link.NearbyLink
 import com.kairos.handshake.link.RosterMember
 import com.kairos.handshake.link.TableSession
+import com.kairos.handshake.listen.ListenPipeline
+import com.kairos.handshake.listen.OverlapRule
+import com.kairos.handshake.listen.PeerSpeech
+import com.kairos.handshake.listen.PeerSpeechLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +42,27 @@ class AppContainer(context: Context) {
         schedule = { delayMs, action -> mainHandler.postDelayed(action, delayMs) },
         onRoster = ::saveContacts,
     ).also { nearby.events = it }
+
+    val installer = ModelInstaller(appContext)
+
+    val models = ModelHub(appContext.filesDir)
+
+    val voice: VoiceStore by lazy { VoiceStore(appContext, database.voice()) }
+
+    private val capture = AudioCapture(appContext)
+
+    val enroller = Enroller(capture, models)
+
+    private val peerSpeech = PeerSpeechLog()
+
+    val listen: ListenPipeline by lazy { ListenPipeline(capture, models, voice, peerSpeech, table, scope) }
+
+    init {
+        table.onSpeaking = { memberId, message, receivedAt ->
+            val (start, end) = OverlapRule.toLocal(message.startMs, message.endMs, message.ts, receivedAt)
+            peerSpeech.add(PeerSpeech(memberId, start, end, message.rms, message.ownerMatched))
+        }
+    }
 
     val filesDir: File get() = appContext.filesDir
 

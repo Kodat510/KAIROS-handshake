@@ -92,6 +92,7 @@ Model files are large and must never be committed to git (GitHub's per-file limi
 - Write `scripts/fetch_models.sh` and `scripts/fetch_models.ps1` that download every model into `models/` with checksums printed.
 - A Gradle task copies `models/` into `app/src/main/assets/models/` for release builds only.
 - For debug builds, load models from `context.filesDir/models/` and add `scripts/push_models.sh` that pushes them with `adb push` (so debug installs stay fast).
+- `scripts/fetch_libs.sh` (and `.ps1`) downloads the sherpa-onnx AAR into `app/libs/` (git-ignored, checksum verified). Run it before any Gradle build; CI runs it too.
 - On first run, copy models from assets to `filesDir` once, with a progress screen.
 - `ModelPaths.kt` is the only place that knows file names.
 
@@ -148,7 +149,7 @@ Rules:
 **Listening**
 1. User taps Start. Start the foreground service from that tap (Android does not allow a microphone foreground service to start from the background). Show an ongoing notification with Pause and Stop.
 2. `AudioCapture` gives 16 kHz frames. `Vad` cuts speech segments (min 0.5 s, max 8 s).
-3. For each segment: speaker embedding, cosine to owner. Broadcast `SPEAKING {startMs, endMs, rms, ownerMatched}` to the table. A phone keeps a segment only if its owner's voice matches AND no other phone reported an overlapping `SPEAKING` event with `ownerMatched=true` and higher rms (that phone's owner said it). Everything else is dropped in memory. Clock offset to each member is estimated at connect with a simple ping exchange.
+3. For each segment: speaker embedding, cosine to owner. Broadcast `SPEAKING {startMs, endMs, rms, ownerMatched}` to the table. A phone keeps a segment only if its owner's voice matches AND no other phone reported an overlapping `SPEAKING` event with `ownerMatched=true` and higher rms (that phone's owner said it). Everything else is dropped in memory. Peer times are moved to the local clock with the offset between each SPEAKING message's send time `ts` and its arrival time (Nearby latency is tens of ms, small next to 0.5 to 8 s segments), so no separate ping exchange is needed. A phone waits 500 ms after its own segment for peers' reports before deciding.
 4. Kept segment goes to `Asr`. Text is kept in memory only, for at most 30 s.
 5. Text goes to `Extractor`.
 

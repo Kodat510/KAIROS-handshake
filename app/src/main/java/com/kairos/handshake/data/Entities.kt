@@ -40,3 +40,20 @@ data class Contact(
     val trusted: Boolean,
     val pairedAt: Long,
 )
+
+/**
+ * The owner's enrolled voice: the average speaker embedding of the enrollment sentences.
+ * A vector of numbers, not audio. One row.
+ */
+@Entity(tableName = "voice_profile")
+class VoiceProfile(
+    @PrimaryKey val id: Int = OWNER,
+    /** Little-endian float32 values. */
+    val embedding: ByteArray,
+    val samples: Int,
+    val createdAt: Long,
+) {
+    companion object {
+        const val OWNER = 0
+    }
+}

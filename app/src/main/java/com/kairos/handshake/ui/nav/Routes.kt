@@ -1,6 +1,7 @@
 package com.kairos.handshake.ui.nav
 
 object Routes {
+    const val SETUP = "setup"
     const val ONBOARDING = "onboarding"
     const val ENROLL = "enroll"
     const val TABLE = "table"

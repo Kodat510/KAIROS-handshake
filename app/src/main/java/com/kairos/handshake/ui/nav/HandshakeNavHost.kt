@@ -13,20 +13,32 @@ import com.kairos.handshake.ui.screens.HomeScreen
 import com.kairos.handshake.ui.screens.ListenScreen
 import com.kairos.handshake.ui.screens.OnboardingScreen
 import com.kairos.handshake.ui.screens.SettingsScreen
+import com.kairos.handshake.ui.screens.SetupScreen
 import com.kairos.handshake.ui.screens.TableScreen
 
 @Composable
 fun HandshakeNavHost(container: AppContainer) {
     val nav = rememberNavController()
     val back: () -> Unit = { nav.popBackStack() }
-    val start = remember { if (container.identity.hasIdentity) Routes.HOME else Routes.ONBOARDING }
+    val firstScreen = { if (container.identity.hasIdentity) Routes.HOME else Routes.ONBOARDING }
+    val start = remember { if (container.installer.needed()) Routes.SETUP else firstScreen() }
 
     NavHost(navController = nav, startDestination = start) {
+        composable(Routes.SETUP) {
+            SetupScreen(container.installer) {
+                nav.navigate(firstScreen()) { popUpTo(Routes.SETUP) { inclusive = true } }
+            }
+        }
         composable(Routes.ONBOARDING) {
             OnboardingScreen(container.identity, onContinue = { nav.navigate(Routes.ENROLL) })
         }
         composable(Routes.ENROLL) {
-            EnrollScreen(onContinue = { nav.navigate(Routes.TABLE) }, onBack = back)
+            EnrollScreen(
+                container = container,
+                // From Settings: back to it. From first run: on to the table.
+                onContinue = { if (!nav.popBackStack(Routes.SETTINGS, inclusive = false)) nav.navigate(Routes.TABLE) },
+                onBack = back,
+            )
         }
         composable(Routes.TABLE) {
             TableScreen(
@@ -51,11 +63,14 @@ fun HandshakeNavHost(container: AppContainer) {
                 onSettings = { nav.navigate(Routes.SETTINGS) },
             )
         }
-        composable(Routes.LISTEN) { ListenScreen(onStop = back) }
+        composable(Routes.LISTEN) {
+            ListenScreen(container.listen, onEnroll = { nav.navigate(Routes.ENROLL) }, onBack = back)
+        }
         composable(Routes.DEAL_CARD) { DealCardScreen(onDone = back) }
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 versionName = container.versionName,
+                onEnroll = { nav.navigate(Routes.ENROLL) },
                 onOpenDebug = { nav.navigate(Routes.DEBUG) },
                 onBack = back,
             )

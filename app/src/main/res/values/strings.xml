@@ -64,4 +64,55 @@
     <string name="debug_model_present">[present] %1$s</string>
     <string name="debug_model_missing">[missing] %1$s</string>
     <string name="debug_db_counts">Deals: %1$d. Contacts: %2$d.</string>
+    <string name="action_retry">Try again</string>
+
+    <string name="setup_title">Getting ready</string>
+    <string name="setup_body">Unpacking the on-device models. This happens once and needs no internet.</string>
+    <string name="setup_progress">%1$d of %2$d MB</string>
+    <string name="setup_progress_unknown">%1$d MB</string>
+    <string name="setup_failed">Could not unpack the models: %1$s</string>
+
+    <string name="enroll_intro">Tap Record and read the sentence aloud. Handshake keeps a voice fingerprint, never the recording.</string>
+    <string name="enroll_step">Sentence %1$d of %2$d</string>
+    <string name="enroll_sentence_1">I will bring the motor driver tomorrow.</string>
+    <string name="enroll_sentence_2">Let me send you the notes tonight.</string>
+    <string name="enroll_sentence_3">We can meet near the lab on Friday evening.</string>
+    <string name="enroll_record">Record</string>
+    <string name="enroll_recording">Listening</string>
+    <string name="enroll_too_short">Too little speech heard. Try again, a little louder.</string>
+    <string name="enroll_done">Your voice is saved.</string>
+    <string name="enroll_already">A voice is already saved. Record again to replace it.</string>
+    <string name="enroll_models_missing">Speech models are not on this phone yet. Push them with scripts/push_models.sh.</string>
+    <string name="enroll_mic_needed">Handshake needs the microphone to learn your voice.</string>
+    <string name="enroll_failed">Could not record: %1$s</string>
+    <string name="settings_enroll_again">Teach your voice again</string>
+
+    <string name="listen_channel">Listening</string>
+    <string name="listen_on">Handshake is listening</string>
+    <string name="listen_paused">Handshake is paused</string>
+    <string name="listen_notification_body">Only your own voice is used. Nothing is recorded.</string>
+    <string name="listen_pause">Pause</string>
+    <string name="listen_resume">Resume</string>
+    <string name="listen_you">You</string>
+    <string name="listen_other">Other voice, dropped</string>
+    <string name="listen_loading">Loading speech models</string>
+    <string name="listen_status_on">Listening. Only your voice is kept.</string>
+    <string name="listen_status_paused">Paused</string>
+    <string name="listen_status_idle">Not listening</string>
+    <string name="listen_problem_models">Speech models are missing: %1$s</string>
+    <string name="listen_problem_enroll">Teach Handshake your voice first.</string>
+    <string name="listen_problem_mic">Handshake needs the microphone to listen.</string>
+    <string name="listen_problem_failed">Listening stopped: %1$s</string>
+
+    <string name="debug_audio">Audio</string>
+    <string name="debug_audio_status">Listen: %1$s. Speech: %2$s. Level: %3$.3f</string>
+    <string name="debug_speaker">Speaker score: %1$s. Decision: %2$s</string>
+    <string name="debug_threshold">Owner threshold: %1$.2f</string>
+    <string name="debug_asr_text">Last text: %1$s</string>
+    <string name="debug_none">none</string>
+    <string name="debug_latency">Segment %1$d ms. Speaker %2$d ms. ASR %3$d ms. End to text %4$d ms.</string>
+    <string name="debug_counts">Segments kept %1$d, dropped %2$d.</string>
+    <string name="debug_enrolled">Voice enrolled: %1$s</string>
+    <string name="debug_listen_start">Start listening</string>
+    <string name="debug_listen_stop">Stop listening</string>
 </resources>

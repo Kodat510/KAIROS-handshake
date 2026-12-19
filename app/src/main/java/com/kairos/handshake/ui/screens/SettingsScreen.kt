@@ -17,13 +17,13 @@ import com.kairos.handshake.R
 private const val DEBUG_TAPS = 5
 
 @Composable
-fun SettingsScreen(versionName: String, onOpenDebug: () -> Unit, onBack: () -> Unit) {
+fun SettingsScreen(versionName: String, onEnroll: () -> Unit, onOpenDebug: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val unlockedText = stringResource(R.string.debug_unlocked)
     var taps by remember { mutableIntStateOf(0) }
 
     ScreenScaffold(title = stringResource(R.string.screen_settings)) {
-        PlaceholderNote()
+        SecondaryAction(stringResource(R.string.settings_enroll_again), onEnroll)
         // Debug screen is hidden behind 5 taps on the version.
         Text(
             stringResource(R.string.settings_version, versionName),

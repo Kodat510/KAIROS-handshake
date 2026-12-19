@@ -5,6 +5,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.rememberSliderState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.kairos.handshake.audio.VoiceStore
+import com.kairos.handshake.listen.ListenService
+import com.kairos.handshake.listen.ListenStatus
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,7 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Identity, table roster with a test sender, link log, and model and database status. */
+/** Identity, table roster with a test sender, live audio pipeline, link log, and model and database status. */
 @Composable
 fun DebugScreen(container: AppContainer, onBack: () -> Unit) {
     val table = container.table
@@ -37,6 +45,14 @@ fun DebugScreen(container: AppContainer, onBack: () -> Unit) {
     val myId = identity.deviceId
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     val time = remember { SimpleDateFormat("HH:mm:ss", Locale.ROOT) }
+    val context = LocalContext.current
+    val listen by container.listen.state.collectAsStateWithLifecycle()
+    val threshold by container.voice.threshold.collectAsStateWithLifecycle()
+    val voiceFlow = remember { db.voice().observeCount() }
+    val enrolled by voiceFlow.collectAsStateWithLifecycle(initialValue = 0)
+    val askListen = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (hasMic(context)) ListenService.start(context)
+    }
 
     ScreenScaffold(title = stringResource(R.string.screen_debug)) {
         Text(
@@ -60,6 +76,46 @@ fun DebugScreen(container: AppContainer, onBack: () -> Unit) {
                 onClick = { table.pingSpeaking() },
                 enabled = state.linked.isNotEmpty(),
             ) { Text(stringResource(R.string.debug_send_speaking)) }
+        }
+
+        HorizontalDivider()
+        Text(stringResource(R.string.debug_audio), style = MaterialTheme.typography.titleMedium)
+        val yes = stringResource(R.string.debug_yes)
+        val no = stringResource(R.string.debug_no)
+        val none = stringResource(R.string.debug_none)
+        Text(stringResource(R.string.debug_enrolled, if (enrolled > 0) yes else no), style = MonoSmall)
+        Text(
+            stringResource(R.string.debug_audio_status, listen.status.name, if (listen.vadSpeaking) yes else no, listen.level),
+            style = MonoSmall,
+        )
+        Text(
+            stringResource(
+                R.string.debug_speaker,
+                listen.lastScore?.let { String.format(Locale.ROOT, "%.3f", it) } ?: none,
+                listen.lastDecision?.name ?: none,
+            ),
+            style = MonoSmall,
+        )
+        Text(stringResource(R.string.debug_threshold, threshold), style = MonoSmall)
+        // value, steps (0 = continuous), range
+        val slider = rememberSliderState(threshold, 0, VoiceStore.MIN_THRESHOLD..VoiceStore.MAX_THRESHOLD)
+        Slider(slider, { value ->
+            slider.value = value
+            container.voice.setThreshold(value)
+        })
+        Text(stringResource(R.string.debug_asr_text, listen.lastText ?: none), style = MonoSmall)
+        Text(
+            stringResource(R.string.debug_latency, listen.segmentMs, listen.speakerMs, listen.asrMs, listen.endToTextMs),
+            style = MonoSmall,
+        )
+        Text(stringResource(R.string.debug_counts, listen.kept, listen.dropped), style = MonoSmall)
+        listen.problem?.let { Text("${it.name} ${listen.detail.orEmpty()}", style = MonoSmall, color = MaterialTheme.colorScheme.error) }
+        if (listen.status == ListenStatus.IDLE || listen.status == ListenStatus.PAUSED) {
+            OutlinedButton(onClick = {
+                if (hasMic(context)) ListenService.start(context) else askListen.launch(listenPermissions())
+            }) { Text(stringResource(R.string.debug_listen_start)) }
+        } else {
+            OutlinedButton(onClick = { ListenService.stop(context) }) { Text(stringResource(R.string.debug_listen_stop)) }
         }
 
         HorizontalDivider()

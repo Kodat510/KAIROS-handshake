@@ -40,3 +40,18 @@ interface ContactDao {
     @Query("DELETE FROM contacts")
     suspend fun deleteAll()
 }
+
+@Dao
+interface VoiceProfileDao {
+    @Query("SELECT * FROM voice_profile WHERE id = 0")
+    suspend fun get(): VoiceProfile?
+
+    @Query("SELECT COUNT(*) FROM voice_profile")
+    fun observeCount(): Flow<Int>
+
+    @Upsert
+    suspend fun upsert(profile: VoiceProfile)
+
+    @Query("DELETE FROM voice_profile")
+    suspend fun deleteAll()
+}
