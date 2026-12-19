@@ -32,8 +32,10 @@ import com.kairos.handshake.pair.LinkPermissions
 import com.kairos.handshake.pair.QrScanner
 import com.kairos.handshake.pair.TableInvite
 import com.kairos.handshake.pair.qrBitmap
+import com.kairos.handshake.ui.theme.MonoSmall
 
 private const val QR_SIZE_PX = 720
+private const val JOIN_LOG_LINES = 6
 
 @Composable
 fun TableScreen(table: TableSession, myId: String, onContinue: () -> Unit) {
@@ -109,6 +111,13 @@ fun TableScreen(table: TableSession, myId: String, onContinue: () -> Unit) {
                     Phase.JOINING -> {
                         Text(stringResource(R.string.table_joining, state.hostName.orEmpty()))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(
+                            stringResource(R.string.table_radio_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        // What the link is doing, so a stuck join explains itself.
+                        state.log.take(JOIN_LOG_LINES).forEach { Text(it.text, style = MonoSmall) }
                     }
                     else -> Text(
                         stringResource(R.string.table_joined, state.hostName.orEmpty()),
@@ -116,8 +125,10 @@ fun TableScreen(table: TableSession, myId: String, onContinue: () -> Unit) {
                         color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                RosterList(state.roster, myId, state.hostId, state.linked)
-                PrimaryAction(stringResource(R.string.action_continue), onClick = onContinue)
+                if (state.phase != Phase.JOINING) {
+                    RosterList(state.roster, myId, state.hostId, state.linked)
+                    PrimaryAction(stringResource(R.string.action_continue), onClick = onContinue)
+                }
                 SecondaryAction(
                     stringResource(if (state.phase == Phase.HOSTING) R.string.table_end else R.string.table_leave),
                 ) { table.leave() }

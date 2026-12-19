@@ -58,6 +58,8 @@ class TableSession(
     private var hostEndpoint: String? = null
     private var joinNonce: String? = null
     private var hostRetryPending = false
+    /** Bumped on every join, so a watchdog from an earlier join stops. */
+    private var joinGeneration = 0
     private var roster: List<RosterMember> = emptyList()
 
     private val endpointNames = HashMap<String, String>()
@@ -94,9 +96,24 @@ class TableSession(
         link.startDiscovery()
         _state.update { it.copy(phase = Phase.JOINING, hostName = tableInvite.hostName) }
         log("Looking for ${tableInvite.hostName}'s table")
+        watchJoin(++joinGeneration)
+    }
+
+    /** Some phones' discovery stalls: while the host is not found, restart discovery every [SEARCH_RESTART_MS]. */
+    private fun watchJoin(generation: Int) {
+        schedule(SEARCH_RESTART_MS) {
+            if (generation != joinGeneration || phase != Phase.JOINING) return@schedule
+            if (hostEndpoint == null && !hostRetryPending) {
+                log("Host not found yet. Searching again. Check Bluetooth and Wi-Fi on both phones.")
+                link.stopDiscovery()
+                link.startDiscovery()
+            }
+            watchJoin(generation)
+        }
     }
 
     fun leave() {
+        joinGeneration++
         link.stopAll()
         reset()
         _state.value = TableState()
@@ -421,6 +438,7 @@ class TableSession(
         const val HOST_TAG = "H"
         const val AUTH_TIMEOUT_MS = 15_000L
         private const val RETRY_MS = 2_000L
+        private const val SEARCH_RESTART_MS = 12_000L
         private const val NONCE_BYTES = 16
         private const val MAX_LOG = 60
 
