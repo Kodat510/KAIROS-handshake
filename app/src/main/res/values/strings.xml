@@ -207,7 +207,7 @@
     <string name="packs_adb_title">From a computer</string>
     <string name="packs_adb_help">Developers can push packs over USB with the debug build.</string>
     <string name="settings_packs">Model packs</string>
-    <string name="home_packs_missing">The speech pack for your language is missing, so listening is off.</string>
+    <string name="home_packs_missing">The speech pack for your language is not on this phone, so listening is off. You can still type a promise below.</string>
     <string name="home_get_packs">Get packs</string>
     <string name="deal_gone">This card is no longer here.</string>
     <string name="deal_you">You</string>
@@ -281,4 +281,12 @@
     <string name="deal_photo_other_phone">Photo kept on %1$s\'s phone</string>
     <string name="deal_photo_description">Photo of the item: %1$s</string>
     <string name="deal_photo_camera_needed">Handshake needs the camera to take a photo of the item.</string>
+    <string name="packs_optional">Packs are optional. Without them you can still form a table, type promises and sign deals. Add packs any time from Settings.</string>
+    <string name="enroll_skip">Skip for now</string>
+    <string name="home_type_title">Type a promise</string>
+    <string name="home_type_label">Your promise</string>
+    <string name="home_type_hint">Priya, I will bring the charger tomorrow</string>
+    <string name="home_type_make">Make card</string>
+    <string name="home_type_not_promise">That does not sound like a promise. Start with I will, I\'ll or let me, and say what and when.</string>
+    <string name="table_later">Not now</string>
 </resources>

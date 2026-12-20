@@ -6,6 +6,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -16,6 +18,7 @@ import com.kairos.handshake.HandshakeApp
 import com.kairos.handshake.R
 import com.kairos.handshake.deal.CardStatus
 import com.kairos.handshake.ui.screens.DealCardScreen
+import com.kairos.handshake.ui.screens.HomeScreen
 import com.kairos.handshake.ui.screens.OnboardingScreen
 import com.kairos.handshake.ui.screens.PacksScreen
 import com.kairos.handshake.ui.screens.SettingsScreen
@@ -27,7 +30,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Compose UI tests on the emulator: onboarding, table, deal card, settings and packs screens. */
+/** Compose UI tests on the emulator: onboarding, table, deal card, home, settings and packs screens. */
 @RunWith(AndroidJUnit4::class)
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
@@ -77,6 +80,20 @@ class ScreensTest {
         rule.onNodeWithText(text(R.string.settings_delete_all_title)).assertIsDisplayed()
         rule.onNodeWithText(text(R.string.action_cancel)).performClick()
         rule.runOnIdle { assertEquals(false, deleted) }
+    }
+
+    @Test fun typedPromiseMakesACardWithoutASpeechPack() {
+        rule.setContent { HandshakeTheme { HomeScreen(container, {}, {}, {}, {}, {}, speechReady = false) } }
+        rule.onNodeWithText(text(R.string.home_type_label)).performScrollTo().performTextInput("I will bring the cable tomorrow")
+        rule.onNodeWithText(text(R.string.home_type_make)).performScrollTo().performClick()
+        rule.waitUntil(10_000) { container.deals.cards.value.any { it.deal.item.contains("cable") } }
+        rule.runOnIdle { container.deals.cards.value.filter { it.deal.item.contains("cable") }.forEach { container.deals.dismiss(it.deal.id) } }
+    }
+
+    @Test fun packsScreenSaysPacksAreOptionalAtTheTop() {
+        rule.setContent { HandshakeTheme { PacksScreen(container) {} } }
+        rule.onNodeWithText(text(R.string.packs_optional)).assertIsDisplayed()
+        rule.onAllNodesWithText(text(R.string.action_continue)).onFirst().assertIsDisplayed()
     }
 
     @Test fun packsScreenListsEveryPack() {

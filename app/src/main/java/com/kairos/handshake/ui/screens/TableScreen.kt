@@ -96,7 +96,7 @@ fun TableScreen(table: TableSession, settings: LinkSettings, myId: String, onCon
                 }
                 PrimaryAction(stringResource(R.string.table_start), enabled = ready) { table.startTable() }
                 PrimaryAction(stringResource(R.string.table_join), enabled = ready) { join() }
-                SecondaryAction(stringResource(R.string.action_back), onContinue)
+                SecondaryAction(stringResource(R.string.table_later), onContinue)
                 if (state.log.isNotEmpty()) {
                     LinkLogView(stringResource(R.string.table_last_log), state.log, radio, JOIN_LOG_LINES)
                 }

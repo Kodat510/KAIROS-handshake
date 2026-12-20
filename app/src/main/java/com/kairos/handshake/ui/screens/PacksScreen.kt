@@ -96,6 +96,9 @@ fun PacksScreen(container: AppContainer, onDone: () -> Unit) {
 
     ScreenScaffold(title = stringResource(R.string.packs_title)) {
         Text(stringResource(R.string.packs_intro), style = MaterialTheme.typography.bodyLarge)
+        // Packs are optional: say so first, with the way on, before the list and the ways to get them.
+        Text(stringResource(R.string.packs_optional), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+        PrimaryAction(stringResource(R.string.action_continue), onClick = onDone)
         Pack.entries.forEach { pack -> PackRow(pack, status[pack] ?: PackStatus.MISSING) }
 
         HorizontalDivider()

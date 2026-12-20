@@ -106,7 +106,10 @@ fun EnrollScreen(container: AppContainer, onContinue: () -> Unit, onBack: () -> 
             }
         }
         note?.let { Text(stringResource(it, failure), color = MaterialTheme.colorScheme.error) }
-        PrimaryAction(stringResource(R.string.action_continue), enabled = !recording && (saved || hadVoice || missing.isNotEmpty()), onClick = onContinue)
+        val ready = saved || hadVoice || missing.isNotEmpty()
+        PrimaryAction(stringResource(R.string.action_continue), enabled = !recording && ready, onClick = onContinue)
+        // Teaching the voice can wait: listening asks for it, typed promises do not need it.
+        if (!ready) SecondaryAction(stringResource(R.string.enroll_skip), onContinue)
         SecondaryAction(stringResource(R.string.action_back), onBack)
     }
 }

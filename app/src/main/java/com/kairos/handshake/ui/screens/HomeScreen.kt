@@ -17,6 +17,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.OutlinedTextField
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -96,6 +102,8 @@ fun HomeScreen(
             done.forEach { deal -> DealRow(deal.item, stringResource(R.string.deal_done), highlight = false) { onDeal(deal.id) } }
         }
 
+        TypePromise(container)
+
         Button(
             onClick = onStart,
             enabled = speechReady,
@@ -106,6 +114,38 @@ fun HomeScreen(
         SecondaryAction(stringResource(R.string.screen_table), onTable)
         TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(stringResource(R.string.screen_settings))
+        }
+    }
+}
+
+/**
+ * Make a card by typing the promise instead of saying it: works with no speech pack and no voice
+ * enrollment. The sentence goes through the same rules and extractor as speech.
+ */
+@Composable
+private fun TypePromise(container: AppContainer) {
+    var text by rememberSaveable { mutableStateOf("") }
+    var notPromise by remember { mutableStateOf(false) }
+    val busy by container.extraction.busy.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    SectionTitle(stringResource(R.string.home_type_title))
+    OutlinedTextField(
+        value = text,
+        onValueChange = { text = it.take(MAX_TYPED); notPromise = false },
+        label = { Text(stringResource(R.string.home_type_label)) },
+        placeholder = { Text(stringResource(R.string.home_type_hint)) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (notPromise) {
+        Text(stringResource(R.string.home_type_not_promise), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+    }
+    SecondaryAction(stringResource(R.string.home_type_make)) {
+        val sentence = text.trim()
+        if (sentence.isEmpty() || busy) return@SecondaryAction
+        scope.launch {
+            val result = container.extraction.submit(sentence)
+            notPromise = result.fields == null
+            if (!notPromise) text = ""
         }
     }
 }
@@ -141,3 +181,4 @@ private fun DealRow(title: String, subtitle: String, highlight: Boolean, onClick
 }
 
 private const val RECENT_DONE_MS = 24 * 60 * 60 * 1000L
+private const val MAX_TYPED = 300

@@ -1,6 +1,6 @@
 # Test results
 
-Real numbers only. Each result says where it ran: **unit** (JVM), **emulator** (Android 11 x86_64 emulator, API 30, Google APIs image), or **device** (a real phone). Build: 0.2.1 (versionCode 5).
+Real numbers only. Each result says where it ran: **unit** (JVM), **emulator** (Android 11 x86_64 emulator, API 30, Google APIs image), or **device** (a real phone). Build: 0.2.2 (versionCode 6).
 
 ## Unit tests (unit, Dec 20, 2026)
 
@@ -51,12 +51,16 @@ Notes:
 
 - Android 17 (API 37) Google APIs image with 16 KB pages (`getconf PAGE_SIZE` = 16384): the lite debug build installs, loads the sherpa-onnx native libraries and gives the same self-test result as Android 11 (27 of 30 English clips).
 - Release APKs: all 11 native libraries (arm64-v8a) have ELF LOAD alignment of at least 16 KB; `zipalign -c -P 16 -v 4` passes.
-- Compose UI tests (`connectedLiteDebugAndroidTest`, Android 11 emulator): 5 of 5 pass (onboarding, table, deal card with Add photo, Delete all asks first, packs).
+- Compose UI tests (`connectedLiteDebugAndroidTest`, Android 11 emulator): 7 of 7 pass (onboarding, table, deal card with Add photo, Delete all asks first, typed promise makes a card with no speech pack, Packs says packs are optional at the top, packs list).
 - Lite release APK 0.2.1: 70.4 MB. All 12 native libraries (arm64-v8a, now including ML Kit's `libmlkitcommonpipeline.so`) have ELF LOAD alignment 16 KB; `zipalign -c -P 16 4` passes; no INTERNET permission.
 
 ## Screens (emulator, Dec 20, 2026)
 
 Checked by screenshot on Android 11: Packs, Onboarding, Enroll, Home (empty state), Settings (language), Debug, and a deal card from a typed sentence ("I will bring the motor driver tomorrow at 5 pm" became "You will bring the motor driver, Tomorrow, 5:00 PM", with "To whom?" because no table was running). Android 17 edge-to-edge with gesture navigation, and 200% font size: text reflows and scrolls, nothing is cut off.
+
+## Without packs (emulator, Dec 20, 2026)
+
+Fresh install with only the core pack: Packs screen, Continue at the top; name; Teach your voice, Skip for now; Table, Not now; Home said listening is off and offered Type a promise. "maybe I will try tomorrow" gave "That does not sound like a promise"; "I will bring the charger tomorrow at 5 pm" made the card "You will bring the charger, Tomorrow, 5:00 PM" with "To whom?".
 
 ## Photo and Delete all (emulator, Dec 20, 2026)
 

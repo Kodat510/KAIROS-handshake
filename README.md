@@ -23,6 +23,7 @@ Everything runs on the phones, in airplane mode with only Bluetooth and Wi-Fi on
 - **Add to calendar.** One tap hands the deal to the phone's calendar app; no calendar permission.
 - **Photo of the item.** Before signing, either person can add a photo. It is labelled on the phone ("Cable", "Electronics") and its fingerprint is signed by both, so the deal proves which photo it meant. The photo itself never leaves the phone that took it.
 - **Your language.** English, Hindi, Tamil or Kannada per person, including Hinglish, Tanglish and Kanglish in Roman letters.
+- **Works without packs.** Type a promise instead of saying it: the same rules make the same card, and both phones sign it. Packs, voice enrollment and the table can all wait.
 - **Small install, models as packs.** The lite APK is 70 MB. Speech packs come from a nearby phone, a file, or a computer, and every file is checked against its SHA-256.
 - **Ready to link.** Before a table starts, the app checks Bluetooth, Wi-Fi radio, location (Android 11 and 12), permissions, notifications and Google Play services, with a fix button for each.
 - **Runs on Android 11 and newer.**
