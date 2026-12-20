@@ -1,6 +1,11 @@
 package com.kairos.handshake.ui.nav
 
+import android.os.Process
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,6 +29,7 @@ import com.kairos.handshake.ui.screens.TableScreen
 @Composable
 fun HandshakeNavHost(container: AppContainer) {
     val nav = rememberNavController()
+    val activity = LocalActivity.current
     val back: () -> Unit = { nav.popBackStack() }
     val afterPacks = { if (container.identity.hasIdentity) Routes.HOME else Routes.ONBOARDING }
     // First run shows the packs screen once, so a lite install explains what is missing and how to get it.
@@ -112,6 +118,15 @@ fun HandshakeNavHost(container: AppContainer) {
                 onEnroll = { nav.navigate(Routes.ENROLL) },
                 onPacks = { nav.navigate(Routes.PACKS) },
                 onOpenDebug = { nav.navigate(Routes.DEBUG) },
+                onDeleteAll = {
+                    container.scope.launch {
+                        container.deleteAll()
+                        withContext(Dispatchers.Main) {
+                            activity?.finishAndRemoveTask()
+                            Process.killProcess(Process.myPid())
+                        }
+                    }
+                },
                 onBack = back,
             )
         }

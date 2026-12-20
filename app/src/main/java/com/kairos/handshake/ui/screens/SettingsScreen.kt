@@ -7,6 +7,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,11 +40,35 @@ fun SettingsScreen(
     onEnroll: () -> Unit,
     onPacks: () -> Unit,
     onOpenDebug: () -> Unit,
+    onDeleteAll: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val unlockedText = stringResource(R.string.debug_unlocked)
     var taps by remember { mutableIntStateOf(0) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { if (!deleting) confirmDelete = false },
+            title = { Text(stringResource(R.string.settings_delete_all_title)) },
+            text = { Text(stringResource(if (deleting) R.string.settings_deleting else R.string.settings_delete_all_text)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !deleting,
+                    onClick = {
+                        deleting = true
+                        onDeleteAll()
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.settings_delete_all_confirm)) }
+            },
+            dismissButton = {
+                TextButton(enabled = !deleting, onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
 
     ScreenScaffold(title = stringResource(R.string.screen_settings)) {
         Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -62,6 +92,11 @@ fun SettingsScreen(
         }
         SecondaryAction(stringResource(R.string.settings_enroll_again), onEnroll)
         SecondaryAction(stringResource(R.string.settings_packs), onPacks)
+        OutlinedButton(
+            onClick = { confirmDelete = true },
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(R.string.settings_delete_all)) }
         // Debug screen is hidden behind 5 taps on the version.
         Text(
             stringResource(R.string.settings_version, versionName, versionCode),

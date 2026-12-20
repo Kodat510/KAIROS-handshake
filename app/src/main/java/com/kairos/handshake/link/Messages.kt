@@ -131,6 +131,8 @@ data class Draft(
     val deal: DealWire,
     /** Whether [DealWire.dueIso] has a clock time; shown only, not signed. */
     val clockTime: Boolean = false,
+    /** Labels of the attached photo; shown only, not signed (the photo's SHA-256 is). */
+    val photoLabels: List<String> = emptyList(),
     override val v: Int = 1,
     override val ts: Long = now(),
 ) : DirectMessage

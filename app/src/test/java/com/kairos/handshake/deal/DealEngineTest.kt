@@ -94,6 +94,47 @@ class DealEngineTest {
         assertNull(arun.db.getValue(id).dueIso)
     }
 
+    @Test fun photoHashIsSignedByBothAndLabelsReachOnlyThePeer() {
+        propose()
+        val id = dealId()
+        priya.engine.yes(id)
+        val sha = "e".repeat(64)
+        arun.engine.attachPhoto(id, sha, listOf("Electronics", "Circuit|board", "Electronics", "Cable", "Gadget"))
+        val seen = priya.engine.cards.value.single()
+        assertEquals(sha, seen.deal.photoSha256)
+        assertEquals(listOf("Electronics", "Circuit board", "Cable"), seen.photoLabels)
+        assertNull("the photo clears Priya's earlier Yes", seen.mySig)
+        arun.engine.yes(id)
+        priya.engine.yes(id)
+        val saved = arun.db.getValue(id)
+        assertEquals(sha, saved.photoSha256)
+        assertEquals("Electronics|Circuit board|Cable", priya.db.getValue(id).photoLabels)
+        assertTrue(Crypto.verify(priya.signer.publicKeyB64, Canonical.bytes(saved.wire()), saved.receiverSig))
+        assertTrue(chitra.received.isEmpty())
+    }
+
+    @Test fun photoOnToWhomCardTravelsWithTheDraft() {
+        propose(receiver = null)
+        val id = dealId()
+        arun.engine.attachPhoto(id, "f".repeat(64), listOf("Tool"))
+        assertTrue(priya.received.isEmpty())
+        arun.engine.chooseReceiver(id, priya.id)
+        val seen = priya.engine.cards.value.single()
+        assertEquals("f".repeat(64), seen.deal.photoSha256)
+        assertEquals(listOf("Tool"), seen.photoLabels)
+    }
+
+    @Test fun badPhotoHashFromPeerIsIgnored() {
+        propose()
+        val id = dealId()
+        arun.engine.onMessage(
+            priya.id,
+            com.kairos.handshake.link.Fix(id, mapOf(DealEngine.FIELD_ITEM to "x", DealEngine.FIELD_PHOTO to "not-a-hash")),
+        )
+        assertEquals("the motor driver", arun.engine.cards.value.single().deal.item)
+        assertNull(arun.engine.cards.value.single().deal.photoSha256)
+    }
+
     @Test fun forgedSignatureIsIgnored() {
         propose()
         val id = dealId()

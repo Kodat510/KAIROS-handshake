@@ -8,6 +8,11 @@ import com.kairos.handshake.audio.AudioCapture
 import com.kairos.handshake.audio.Enroller
 import com.kairos.handshake.audio.ModelHub
 import com.kairos.handshake.audio.VoiceStore
+import com.kairos.handshake.camera.PhotoStore
+import com.kairos.handshake.listen.ListenService
+import android.content.Intent
+import androidx.core.app.NotificationManagerCompat
+import kotlinx.coroutines.withContext
 import com.kairos.handshake.data.AppDatabase
 import com.kairos.handshake.data.Contact
 import com.kairos.handshake.data.Deal
@@ -251,6 +256,36 @@ class AppContainer(context: Context) {
 
     val filesDir: File get() = appContext.filesDir
 
+    /** Photos attached to cards, named by their SHA-256. */
+    val photos = PhotoStore(appContext.filesDir)
+
+    /** ML Kit image labeling, loaded on the first photo. */
+    val labeler: com.kairos.handshake.camera.Labeler by lazy { com.kairos.handshake.camera.MlKitLabeler() }
+
+    /**
+     * Settings > Delete all: stops listening, leaves the table, then wipes deals, contacts, enrollment,
+     * photos, reminders, settings and the Keystore key pair. Model packs stay (they hold no personal data).
+     * The caller closes the app afterwards, so no in-memory state outlives the wipe.
+     */
+    suspend fun deleteAll() {
+        withContext(Dispatchers.Main) {
+            appContext.stopService(Intent(appContext, ListenService::class.java))
+            listen.stop()
+            table.leave()
+        }
+        database.deals().open().forEach { reminders.cancel(it.id) }
+        database.clearAllTables()
+        photos.deleteAll()
+        // ML Kit's telemetry queue and analytics files: never sent (no INTERNET), but wiped as well.
+        appContext.deleteDatabase(TELEMETRY_DB)
+        File(appContext.filesDir, MLKIT_FILES).deleteRecursively()
+        NotificationManagerCompat.from(appContext).cancelAll()
+        identity.delete()
+        PREFS_TO_WIPE.forEach { name ->
+            appContext.getSharedPreferences(name, Context.MODE_PRIVATE).edit(commit = true) { clear() }
+        }
+    }
+
     val modelDir: File get() = ModelPaths.root(filesDir)
 
     private val prefs = appContext.getSharedPreferences("app", Context.MODE_PRIVATE)
@@ -280,6 +315,9 @@ class AppContainer(context: Context) {
     private companion object {
         const val SHORT_ID = 6
         const val MEET_AGAIN_GAP_MS = 3 * 60 * 60 * 1000L
+        val PREFS_TO_WIPE = listOf("app", "voice", "link", "com.google.mlkit.internal")
+        const val TELEMETRY_DB = "com.google.android.datatransport.events"
+        const val MLKIT_FILES = "com.google.mlkit.acceleration"
     }
 
     /** Every roster member is a trusted contact, for meet-again later. */

@@ -76,10 +76,6 @@
     <string name="roster_connecting">connecting</string>
 
     <string name="home_status_idle">Offline. Not at a table.</string>
-    <plurals name="home_status_table">
-        <item quantity="one">Offline. At a table with %1$d phone.</item>
-        <item quantity="other">Offline. At a table with %1$d phones.</item>
-    </plurals>
     <string name="home_empty">No open deals yet.</string>
     <string name="settings_version">Version %1$s (%2$d)</string>
     <string name="debug_unlocked">Debug screen unlocked</string>
@@ -272,4 +268,17 @@
     <string name="debug_selftest_line">%1$s %2$s heard \"%3$s\" item %4$s, ASR %5$d ms</string>
     <string name="debug_selftest_pass">PASS</string>
     <string name="debug_selftest_fail">FAIL</string>
+    <string name="settings_delete_all">Delete all</string>
+    <string name="settings_delete_all_title">Delete everything?</string>
+    <string name="settings_delete_all_text">This removes your deals, contacts, voice enrollment, photos, reminders and this phone\'s signing key. Model packs stay. The other person\'s copy of a deal is not touched. Handshake closes when it is done.</string>
+    <string name="settings_delete_all_confirm">Delete all</string>
+    <string name="settings_deleting">Deleting</string>
+    <string name="deal_photo_add">Add photo</string>
+    <string name="deal_photo_retake">Take another photo</string>
+    <string name="deal_photo_remove">Remove photo</string>
+    <string name="deal_photo_take">Take photo</string>
+    <string name="deal_photo_labelling">Labelling the photo on this phone</string>
+    <string name="deal_photo_other_phone">Photo kept on %1$s\'s phone</string>
+    <string name="deal_photo_description">Photo of the item: %1$s</string>
+    <string name="deal_photo_camera_needed">Handshake needs the camera to take a photo of the item.</string>
 </resources>

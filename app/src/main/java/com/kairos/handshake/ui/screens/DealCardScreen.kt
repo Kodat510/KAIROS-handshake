@@ -1,6 +1,24 @@
 package com.kairos.handshake.ui.screens
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import com.kairos.handshake.camera.PhotoCamera
+import com.kairos.handshake.camera.PhotoPreview
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.content.Context
 import android.content.Intent
 import android.provider.CalendarContract
@@ -90,9 +108,70 @@ fun DealCardScreen(container: AppContainer, dealId: String, onDone: () -> Unit) 
         else -> container.nameOf(deal.receiverId)
     }
     var fixing by rememberSaveable(dealId) { mutableStateOf(false) }
+    var capturing by rememberSaveable(dealId) { mutableStateOf(false) }
+    var labelling by remember(dealId) { mutableStateOf(false) }
+    var cameraDenied by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val uiScope = rememberCoroutineScope()
+    val photoCamera = remember { PhotoCamera() }
+    val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        cameraDenied = !granted
+        capturing = granted
+    }
+    val labels = card?.photoLabels ?: stored?.photoLabels?.split(com.kairos.handshake.deal.DealEngine.LABEL_SEPARATOR).orEmpty()
+    val canPhoto = view == View.OPEN || view == View.WAITING || view == View.TO_WHOM
+
+    fun startPhoto() {
+        if (context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) capturing = true
+        else cameraPermission.launch(Manifest.permission.CAMERA)
+    }
+
+    fun takePhoto() {
+        photoCamera.take(context, onError = { capturing = false }, onPhoto = { bitmap ->
+            capturing = false
+            labelling = true
+            uiScope.launch {
+                // The photo is shrunk, stored by its SHA-256 and labelled on this phone.
+                val (sha, found) = withContext(Dispatchers.Default) {
+                    val small = PhotoCamera.shrink(bitmap)
+                    container.photos.save(PhotoCamera.jpeg(small)) to container.labeler.label(small)
+                }
+                container.deals.attachPhoto(dealId, sha, found)
+                labelling = false
+            }
+        })
+    }
 
     ScreenScaffold(title = stringResource(R.string.screen_deal_card)) {
+        if (capturing) {
+            PhotoPreview(photoCamera, Modifier.fillMaxWidth().height(PREVIEW_HEIGHT.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                TextButton(onClick = { capturing = false }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+                Button(onClick = ::takePhoto, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.deal_photo_take))
+                }
+            }
+            return@ScreenScaffold
+        }
         HeroCard(deal, ownerName, receiverName, view)
+        PhotoBlock(container, deal, labels, peerName)
+        if (labelling) Text(stringResource(R.string.deal_photo_labelling), style = MaterialTheme.typography.bodyMedium)
+        if (cameraDenied) Text(stringResource(R.string.deal_photo_camera_needed), color = MaterialTheme.colorScheme.error)
+        if (canPhoto && !fixing && !labelling) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick = ::startPhoto, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
+                    Text(stringResource(if (deal.photoSha256 == null) R.string.deal_photo_add else R.string.deal_photo_retake))
+                }
+                if (deal.photoSha256 != null) {
+                    TextButton(
+                        onClick = { container.deals.attachPhoto(dealId, null, emptyList()) },
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) { Text(stringResource(R.string.deal_photo_remove)) }
+                }
+            }
+        }
         when (view) {
             View.TO_WHOM -> {
                 Text(stringResource(R.string.deal_to_whom), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -148,7 +227,6 @@ fun DealCardScreen(container: AppContainer, dealId: String, onDone: () -> Unit) 
                 SecondaryAction(stringResource(R.string.action_back)) { container.deals.dismiss(dealId); onDone() }
             }
             View.SIGNED, View.DONE -> {
-                val context = LocalContext.current
                 if (view == View.SIGNED && deal.receiverId == me) {
                     PrimaryAction(stringResource(R.string.deal_mark_done)) { container.deals.markDone(dealId) }
                 }
@@ -195,6 +273,33 @@ private fun HeroCard(deal: DealWire, ownerName: String, receiverName: String, vi
                 View.DONE -> Text(stringResource(R.string.deal_done), style = MaterialTheme.typography.labelLarge)
                 else -> Unit
             }
+        }
+    }
+}
+
+/** The attached photo (if this phone took it) and its labels. Its SHA-256 is in the signed bytes. */
+@Composable
+private fun PhotoBlock(container: AppContainer, deal: DealWire, labels: List<String>, peerName: String) {
+    val sha = deal.photoSha256 ?: return
+    val description = stringResource(R.string.deal_photo_description, labels.joinToString(", ").ifEmpty { deal.item })
+    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, sha) {
+        value = withContext(Dispatchers.IO) {
+            container.photos.get(sha)?.let { file ->
+                BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = THUMB_SAMPLE })?.asImageBitmap()
+            }
+        }
+    }
+    image?.let {
+        Image(
+            bitmap = it,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxWidth().height(THUMB_HEIGHT.dp).semantics { contentDescription = description },
+        )
+    } ?: Text(stringResource(R.string.deal_photo_other_phone, peerName), style = MaterialTheme.typography.bodyMedium)
+    if (labels.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            labels.forEach { label -> SuggestionChip(onClick = {}, enabled = false, label = { Text(label) }) }
         }
     }
 }
@@ -269,6 +374,9 @@ private fun addToCalendar(context: Context, deal: DealWire, ownerName: String, p
 }
 
 private const val ARRIVE_MS = 280
+private const val PREVIEW_HEIGHT = 360
+private const val THUMB_HEIGHT = 160
+private const val THUMB_SAMPLE = 2
 private const val RISE_PX = 48f
 private const val END_OF_DAY = 21
 private const val MAX_ITEM = 120

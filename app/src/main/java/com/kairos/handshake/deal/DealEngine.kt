@@ -43,6 +43,8 @@ data class Card(
     val mySig: String? = null,
     val peerSig: String? = null,
     val clockTime: Boolean = false,
+    /** Labels of the attached photo, shown as chips. Not signed: the photo's SHA-256 is. */
+    val photoLabels: List<String> = emptyList(),
 ) {
     val iAmOwner: Boolean get() = peerId == null || deal.receiverId == peerId
 }
@@ -130,11 +132,47 @@ class DealEngine(
         val card = find(dealId) ?: return
         if (card.status == CardStatus.SIGNED) return
         val deal = card.deal.copy(item = item.take(MAX_ITEM).trim(), dueIso = dueIso)
-        put(card.copy(deal = deal, mySig = null, peerSig = null, clockTime = clockTime))
+        val updated = card.copy(deal = deal, mySig = null, peerSig = null, clockTime = clockTime)
+        put(updated)
+        sendFix(updated)
+    }
+
+    /**
+     * Attaches a photo (its SHA-256 and labels) to a card before signing, or removes it with a null
+     * [sha256]. The hash is part of the canonical bytes, so like a Fix it clears any Yes given so far.
+     * The photo itself stays on this phone.
+     */
+    fun attachPhoto(dealId: String, sha256: String?, labels: List<String>) {
+        val card = find(dealId) ?: return
+        if (card.status != CardStatus.OPEN && card.status != CardStatus.NEEDS_RECEIVER) return
+        if (sha256 != null && !SHA256.matches(sha256)) return
+        val updated = card.copy(
+            deal = card.deal.copy(photoSha256 = sha256),
+            photoLabels = if (sha256 == null) emptyList() else cleanLabels(labels),
+            mySig = null,
+            peerSig = null,
+        )
+        put(updated)
+        sendFix(updated)
+    }
+
+    private fun sendFix(card: Card) {
         val peer = card.peerId ?: return
-        if (card.status == CardStatus.OPEN) {
-            port.send(peer, Fix(dealId, mapOf(FIELD_ITEM to deal.item, FIELD_DUE to (deal.dueIso ?: ""), FIELD_CLOCK to clockTime.toString())))
-        }
+        if (card.status != CardStatus.OPEN) return
+        val d = card.deal
+        port.send(
+            peer,
+            Fix(
+                d.id,
+                mapOf(
+                    FIELD_ITEM to d.item,
+                    FIELD_DUE to (d.dueIso ?: ""),
+                    FIELD_CLOCK to card.clockTime.toString(),
+                    FIELD_PHOTO to (d.photoSha256 ?: ""),
+                    FIELD_LABELS to card.photoLabels.joinToString(LABEL_SEPARATOR),
+                ),
+            ),
+        )
     }
 
     fun yes(dealId: String) {
@@ -180,7 +218,7 @@ class DealEngine(
 
     fun onMessage(from: String, message: DirectMessage) {
         when (message) {
-            is Draft -> onDraft(from, message.deal, message.clockTime)
+            is Draft -> onDraft(from, message)
             is Fix -> onFix(from, message)
             is Tap -> onTap(from, message)
             is Done -> onDone(from, message)
@@ -190,14 +228,16 @@ class DealEngine(
         }
     }
 
-    private fun onDraft(from: String, deal: DealWire, clockTime: Boolean) {
+    private fun onDraft(from: String, draft: Draft) {
+        val deal = draft.deal
         val me = port.myId
         val parties = setOf(deal.ownerId, deal.receiverId)
         val valid = parties == setOf(from, me) && from != me && deal.item.isNotBlank() &&
             deal.item.length <= MAX_ITEM && deal.sourceText.length <= MAX_SOURCE && ID.matches(deal.id) &&
-            find(deal.id) == null
+            (deal.photoSha256 == null || SHA256.matches(deal.photoSha256)) && find(deal.id) == null
         if (!valid) return
-        val card = Card(deal, from, CardStatus.OPEN, clockTime = clockTime && deal.dueIso != null)
+        val labels = if (deal.photoSha256 == null) emptyList() else cleanLabels(draft.photoLabels)
+        val card = Card(deal, from, CardStatus.OPEN, clockTime = draft.clockTime && deal.dueIso != null, photoLabels = labels)
         put(card)
         port.event(DealEvent.Arrived(card, fromPeer = true))
     }
@@ -207,7 +247,18 @@ class DealEngine(
         if (card.peerId != from || card.status != CardStatus.OPEN) return
         val item = fix.fields[FIELD_ITEM]?.take(MAX_ITEM)?.takeIf { it.isNotBlank() } ?: card.deal.item
         val due = fix.fields[FIELD_DUE]?.ifEmpty { null }
-        put(card.copy(deal = card.deal.copy(item = item, dueIso = due), mySig = null, peerSig = null, clockTime = fix.fields[FIELD_CLOCK] == "true"))
+        val photo = fix.fields[FIELD_PHOTO]?.ifEmpty { null }
+        if (photo != null && !SHA256.matches(photo)) return
+        val labels = if (photo == null) emptyList() else cleanLabels(fix.fields[FIELD_LABELS].orEmpty().split(LABEL_SEPARATOR))
+        put(
+            card.copy(
+                deal = card.deal.copy(item = item, dueIso = due, photoSha256 = photo),
+                mySig = null,
+                peerSig = null,
+                clockTime = fix.fields[FIELD_CLOCK] == "true",
+                photoLabels = labels,
+            ),
+        )
     }
 
     private fun onTap(from: String, tap: Tap) {
@@ -237,6 +288,7 @@ class DealEngine(
         val deal = Deal(
             id = d.id, ownerId = d.ownerId, receiverId = d.receiverId, item = d.item, dueIso = d.dueIso,
             createdAt = d.createdAt, sourceText = d.sourceText, photoSha256 = d.photoSha256,
+            photoLabels = card.photoLabels.joinToString(LABEL_SEPARATOR).ifEmpty { null },
             status = DealStatus.SIGNED,
             ownerSig = if (iOwn) mine else theirs,
             receiverSig = if (iOwn) theirs else mine,
@@ -281,7 +333,7 @@ class DealEngine(
 
     private fun sendDraft(card: Card) {
         val peer = card.peerId ?: return
-        val sent = port.send(peer, Draft(card.deal, card.clockTime))
+        val sent = port.send(peer, Draft(card.deal, card.clockTime, card.photoLabels))
         val shown = if (sent) card else card.copy(status = CardStatus.NOT_SENT)
         put(shown)
         port.event(DealEvent.Arrived(shown, fromPeer = false))
@@ -300,10 +352,19 @@ class DealEngine(
         const val FIELD_ITEM = "item"
         const val FIELD_DUE = "dueIso"
         const val FIELD_CLOCK = "clockTime"
+        const val FIELD_PHOTO = "photoSha256"
+        const val FIELD_LABELS = "photoLabels"
+        const val LABEL_SEPARATOR = "|"
+        const val MAX_LABELS = 3
+        const val MAX_LABEL = 40
         const val MAX_ITEM = 120
         const val MAX_SOURCE = 300
         private const val ID_BYTES = 16
         private val ID = Regex("^[0-9a-f]{32}$")
+        private val SHA256 = Regex("^[0-9a-f]{64}$")
+
+        fun cleanLabels(labels: List<String>): List<String> =
+            labels.map { it.replace(LABEL_SEPARATOR, " ").trim().take(MAX_LABEL) }.filter { it.isNotEmpty() }.distinct().take(MAX_LABELS)
     }
 }
 

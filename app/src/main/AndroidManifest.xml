@@ -6,6 +6,11 @@
       Offline by design: there is deliberately NO android.permission.INTERNET here.
       CI fails if any library merges it in: scripts/check_no_internet.sh.
     -->
+    <!--
+      ML Kit image labeling (bundled model, runs on device) pulls Google's telemetry transport, which
+      declares INTERNET. Labeling does not need it; the telemetry upload just fails. Removed here.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
 
     <!-- Microphone, camera, notifications, haptics -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

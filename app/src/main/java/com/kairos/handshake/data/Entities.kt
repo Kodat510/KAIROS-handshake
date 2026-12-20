@@ -1,5 +1,6 @@
 package com.kairos.handshake.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -21,6 +22,8 @@ data class Deal(
     /** The one sentence the deal came from. The only text kept from listening. */
     val sourceText: String,
     val photoSha256: String?,
+    /** Labels of the attached photo, separated by "|". Shown only, not signed. */
+    @ColumnInfo(defaultValue = "NULL") val photoLabels: String? = null,
     val status: DealStatus,
     /** Base64 DER signatures over the canonical bytes. */
     val ownerSig: String,

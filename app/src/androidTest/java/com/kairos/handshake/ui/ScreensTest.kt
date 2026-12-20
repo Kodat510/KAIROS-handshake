@@ -18,6 +18,8 @@ import com.kairos.handshake.deal.CardStatus
 import com.kairos.handshake.ui.screens.DealCardScreen
 import com.kairos.handshake.ui.screens.OnboardingScreen
 import com.kairos.handshake.ui.screens.PacksScreen
+import com.kairos.handshake.ui.screens.SettingsScreen
+import com.kairos.handshake.extract.Lang
 import com.kairos.handshake.ui.screens.TableScreen
 import com.kairos.handshake.ui.theme.HandshakeTheme
 import org.junit.Assert.assertEquals
@@ -25,7 +27,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Compose UI tests on the emulator: onboarding, table, deal card and packs screens. */
+/** Compose UI tests on the emulator: onboarding, table, deal card, settings and packs screens. */
 @RunWith(AndroidJUnit4::class)
 class ScreensTest {
     @get:Rule val rule = createComposeRule()
@@ -58,9 +60,23 @@ class ScreensTest {
         assertEquals(CardStatus.NEEDS_RECEIVER, card.status)
         rule.setContent { HandshakeTheme { DealCardScreen(container, card.deal.id) {} } }
         rule.onNodeWithText("bring the charger").assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.deal_to_whom)).assertIsDisplayed()
-        rule.onNodeWithText(text(R.string.deal_discard)).performClick()
+        rule.onNodeWithText(text(R.string.deal_photo_add)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.deal_to_whom)).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.deal_discard)).performScrollTo().performClick()
         rule.runOnIdle { assertEquals(null, container.deals.cards.value.firstOrNull { it.deal.id == card.deal.id }) }
+    }
+
+    @Test fun deleteAllAsksFirstAndCancelKeepsEverything() {
+        var deleted = false
+        rule.setContent {
+            HandshakeTheme {
+                SettingsScreen("0", 0, Lang.ENGLISH, { true }, {}, {}, {}, {}, onDeleteAll = { deleted = true }, onBack = {})
+            }
+        }
+        rule.onNodeWithText(text(R.string.settings_delete_all)).performScrollTo().performClick()
+        rule.onNodeWithText(text(R.string.settings_delete_all_title)).assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.action_cancel)).performClick()
+        rule.runOnIdle { assertEquals(false, deleted) }
     }
 
     @Test fun packsScreenListsEveryPack() {

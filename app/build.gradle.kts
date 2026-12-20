@@ -25,8 +25,8 @@ android {
         // Android 11+: haptic compositions; platform rules in CLAUDE.md section 14.
         minSdk = 30
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.2.1"
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -185,6 +185,8 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    // Bundled on-device model. Its telemetry transport merges INTERNET, which the manifest removes.
+    implementation(libs.mlkit.image.labeling)
     // sherpa-onnx has no Maven artifact: scripts/fetch_libs.sh downloads the release AAR into app/libs/.
     implementation(files("libs/sherpa-onnx-2.0.4.aar"))
     implementation(libs.litertlm.android)

@@ -55,6 +55,12 @@ class IdentityStore(context: Context) : Signer {
         )
     }
 
+    /** Delete all: removes the key pair from the Keystore and forgets the device id and name. */
+    fun delete() {
+        if (keyStore.containsAlias(ALIAS)) keyStore.deleteEntry(ALIAS)
+        prefs.edit(commit = true) { clear() }
+    }
+
     private fun generate(strongBox: Boolean) {
         val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
             .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
