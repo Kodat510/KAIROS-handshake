@@ -21,8 +21,9 @@ Everything runs on the phones, in airplane mode with only Bluetooth and Wi-Fi on
 - **Reminders and Done.** A reminder at the due time (and an hour before), with its own haptic. The receiver taps Done, signs it, and the card turns green on both phones.
 - **Meet again.** When the two phones link again with a deal still open, both say so.
 - **Add to calendar.** One tap hands the deal to the phone's calendar app; no calendar permission.
+- **Photo of the item.** Before signing, either person can add a photo. It is labelled on the phone ("Cable", "Electronics") and its fingerprint is signed by both, so the deal proves which photo it meant. The photo itself never leaves the phone that took it.
 - **Your language.** English, Hindi, Tamil or Kannada per person, including Hinglish, Tanglish and Kanglish in Roman letters.
-- **Small install, models as packs.** The lite APK is 63 MB. Speech packs come from a nearby phone, a file, or a computer, and every file is checked against its SHA-256.
+- **Small install, models as packs.** The lite APK is 70 MB. Speech packs come from a nearby phone, a file, or a computer, and every file is checked against its SHA-256.
 - **Ready to link.** Before a table starts, the app checks Bluetooth, Wi-Fi radio, location (Android 11 and 12), permissions, notifications and Google Play services, with a fix button for each.
 - **Runs on Android 11 and newer.**
 
@@ -61,8 +62,8 @@ Download from the [latest release](https://github.com/Kodat510/KAIROS-handshake/
 
 | Option | File | Size | What you get |
 |---|---|---|---|
-| Lite (recommended) | `Handshake-lite.apk` | 63 MB | App, voice detection and voice check. Add speech packs afterwards. |
-| Full | `Handshake-full.apk` | 689 MB | Lite plus English and Hindi speech and FunctionGemma. Tamil and Kannada stay packs. |
+| Lite (recommended) | `Handshake-lite.apk` | 70 MB | App, voice detection and voice check. Add speech packs afterwards. |
+| Full | `Handshake-full.apk` | 697 MB | Lite plus English and Hindi speech and FunctionGemma. Tamil and Kannada stay packs. |
 | Packs | `handshake-pack-<name>-v1.zip` | 27 to 297 MB | `core`, `en`, `hi`, `ta`, `kn`, `llm`, each with a manifest of SHA-256 hashes. |
 
 Ways to get packs onto a phone, all without internet in the app:
@@ -75,7 +76,7 @@ Transfer time is an estimate, not yet measured on phones: Nearby moves files ove
 
 ## Offline proof
 
-- The manifest has no `INTERNET` permission. `scripts/check_no_internet.sh` reads the built APK's permissions with `aapt2` and fails the build if it appears. Libraries that would add it (ML Kit barcode, its telemetry transport) are not used.
+- The manifest has no `INTERNET` permission. `scripts/check_no_internet.sh` reads the built APK's permissions with `aapt2` and fails the build if it appears. ML Kit image labeling brings a Google telemetry library that declares it; the manifest removes it, so Android blocks that upload (the library catches the error). ML Kit barcode is not used: ZXing reads the QR.
 - All models run on device (sherpa-onnx, LiteRT-LM). Nearby Connections is used with `NON_DISRUPTIVE` connections, so the phone never joins or leaves a Wi-Fi network.
 - Test it: airplane mode on, Bluetooth on, Wi-Fi on but not connected. Everything in this README works.
 
@@ -86,12 +87,13 @@ Transfer time is an estimate, not yet measured on phones: Nearby moves files ove
 - Only a speaking level (start, end, loudness) is broadcast to the table. Deal content goes only to the other person in the deal, encrypted for that phone.
 - Private keys are created in the Android Keystore and cannot be exported.
 - No cloud backup: app data is excluded from backup and device transfer.
+- Settings, Delete all: wipes deals, contacts, voice enrollment, photos, reminders and the signing key, then closes the app.
 
 ## Test results
 
 Full numbers, each marked emulator or device: [docs/TEST_RESULTS.md](docs/TEST_RESULTS.md).
 
-- 102 unit tests pass: promise rules (English, Hinglish, Hindi, Tamil, Tanglish, Kannada, Kanglish), date parser, canonical bytes, signing, sealing, HMAC join, message codec, router (deal messages reach one endpoint only), receiver resolution, speaking overlap rule, deal protocol on three simulated phones, pack verification and transfer, reminder times.
+- 105 unit tests pass: promise rules (English, Hinglish, Hindi, Tamil, Tanglish, Kannada, Kanglish), date parser, canonical bytes, signing, sealing, HMAC join, message codec, router (deal messages reach one endpoint only), receiver resolution, speaking overlap rule, deal protocol on three simulated phones (including the signed photo hash), pack verification and transfer, reminder times.
 - On-device self-test (Debug, Android 11 emulator, synthetic English clips): 27 of 30 correct, no false cards, speech to text about 80 ms per clip.
 
 ## Build
@@ -119,6 +121,7 @@ To check which build a phone runs, open Settings and read the version line, or t
 | [Kotlin, kotlinx.coroutines, kotlinx.serialization](https://github.com/JetBrains/kotlin) | Apache-2.0 |
 | [Google Nearby Connections](https://developers.google.com/nearby/connections/overview) | Google APIs Terms of Service |
 | [ZXing](https://github.com/zxing/zxing) | Apache-2.0 |
+| [ML Kit image labeling](https://developers.google.com/ml-kit/vision/image-labeling/android) (bundled base model) | ML Kit Terms of Service |
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Apache-2.0 |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | MIT |
 | [WeSpeaker ResNet34 speaker model](https://github.com/wenet-e2e/wespeaker) | Apache-2.0 |

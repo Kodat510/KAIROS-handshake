@@ -32,7 +32,7 @@ Read from each AAR's `AndroidManifest.xml` and from the Android note (`NT_VERSIO
 | Nearby `play-services-nearby` 19.5.1 | 24 | none |
 | Room 2.8.5 | 23 | none |
 | Activity, Lifecycle, Navigation, Core | 23 to 24 | none |
-| ML Kit image labeling | not a dependency yet (M6) | |
+| ML Kit image labeling 17.0.9 | 21 | `libmlkitcommonpipeline.so` API 21, 16 KB aligned |
 
 All native libraries use only the `LIBC` and `LIBC_N` symbol versions, so none needs more than API 29. None of these needs a higher API than 30 (our minSdk).
 
@@ -102,7 +102,9 @@ API as used (checked against the 0.21.0 AAR with `javap`): `Engine(EngineConfig(
 
 | Library | Coordinate | Source |
 |---|---|---|
-| ML Kit image labeling, **bundled** base model | `com.google.mlkit:image-labeling:17.0.9` (adds about 5.7 MB). Same INTERNET issue as ML Kit barcode via `mlkit:common`; to be resolved before M6 | https://developers.google.com/ml-kit/vision/image-labeling/android |
+| ML Kit image labeling, **bundled** base model | `com.google.mlkit:image-labeling:17.0.9` (adds about 7.5 MB to the lite APK: a 3 MB model and `libmlkitcommonpipeline.so`). Its dependency `transport-backend-cct:2.3.3` declares INTERNET; `app/src/main/AndroidManifest.xml` removes it with `tools:node="remove"` | https://developers.google.com/ml-kit/vision/image-labeling/android |
+
+API as used: `ImageLabeling.getClient(ImageLabelerOptions.Builder().setConfidenceThreshold(0.6f).build())`, then `process(InputImage.fromBitmap(bitmap, 0))` with success and failure listeners; each `ImageLabel` has `text` and `confidence`. The app keeps the top 3. Checked on the Android 11 emulator with network on: the labeler works with INTERNET removed, the telemetry job's upload fails with `SecurityException: Permission denied (missing INTERNET permission?)`, which `TransportRuntime.Executor` catches and logs, and the app keeps running. Not chosen: excluding `transport-backend-cct`, because `mlkit:common` calls its classes directly.
 
 ## Reminders, optional (M5, last)
 

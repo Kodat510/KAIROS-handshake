@@ -68,7 +68,7 @@ Use the latest stable versions. Check official docs before adding a dependency. 
 | Promise filter | Kotlin rules (section 7) |
 | Field extraction | FunctionGemma 270M in LiteRT-LM format (`model.litertlm`, 297 MB, huggingface.co/soniqo/FunctionGemma-270M-LiteRT-LM: a third-party conversion of google/functiongemma-270m-it, Gemma licence; Google publishes no official LiteRT-LM build) through `com.google.ai.edge.litertlm:litertlm-android`, one tool `create_deal`. Fallback: rules only. Its AARs declare minSdk 24 and its native libraries target API 24 to 26, so it runs on Android 11; if the runtime fails to load on a phone, that phone uses the rules only and the Debug screen says why |
 | Dates | Own small Kotlin parser (section 7) |
-| Photo | CameraX ImageCapture plus ML Kit image labeling, bundled model. Open issue for M6: ML Kit's common module merges INTERNET through its telemetry transport; decide before M6 (exclude the transport if labeling still works, or another on-device labeler) |
+| Photo | CameraX ImageCapture plus ML Kit image labeling 17.0.9, bundled model. Its telemetry transport (`transport-backend-cct`) declares INTERNET; the manifest removes it with `tools:node="remove"`. Labeling works without it, and the telemetry upload fails with a SecurityException that the transport catches (checked on the emulator with network on, Dec 20). Excluding the transport instead would break ML Kit, which calls its classes directly |
 | Haptics | `VibrationEffect.Composition` on API 30+, checked with `Vibrator.areAllPrimitivesSupported`; waveform patterns with the same rhythm when a primitive is missing |
 | Keys and signing | Android Keystore EC P-256, `SHA256withECDSA`, StrongBox when available |
 | Storage | Room. Database key wrapped by a Keystore key (SQLCipher if it is quick, else plain Room for Round 2 and note it) |
@@ -107,7 +107,7 @@ Model files are large and must never be committed to git (GitHub's per-file limi
 - On first run, copy bundled models from assets to `filesDir` once (verified), with a progress screen.
 - `ModelPaths.kt` is the only place that knows file names.
 
-Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi, Tamil and Kannada ASR 189 MB each, FunctionGemma 284 MB. Pack zips: core 27.2 MB, en 131.7 MB, hi/ta/kn 197.7 MB, llm 297.2 MB. Lite release APK 63 MB. The fetch scripts pin the Hugging Face revisions and verify SHA-256 for every file that has one published.
+Actual sizes: VAD 0.6 MB, speaker 26.5 MB, English ASR 126 MB, Hindi, Tamil and Kannada ASR 189 MB each, FunctionGemma 284 MB. Pack zips: core 27.2 MB, en 131.7 MB, hi/ta/kn 197.7 MB, llm 297.2 MB. Lite release APK 70 MB. The fetch scripts pin the Hugging Face revisions and verify SHA-256 for every file that has one published.
 
 ## 6. Architecture
 
@@ -301,5 +301,8 @@ Work one milestone at a time. At the end of each, build a debug APK, tell me exa
 - The rules fallback drops the action verb; `Extractor.withVerb` puts the verb said before the item back ("bring the motor driver").
 - Self-test clips are synthetic (espeak-ng). Indic espeak voices are poor, so Indic self-test numbers say little about real speech.
 - The CI workflow (`.github/workflows/build.yml`) is not pushed: the gh token lacks the `workflow` scope. Push it after `gh auth refresh -s workflow`.
-- Photo attach (ML Kit) is not done: ML Kit's common module merges INTERNET through its telemetry transport. Thumbs-up gesture (stretch) is not done.
+- Photo attach uses ML Kit image labeling with the bundled model. ML Kit's telemetry transport declares INTERNET; the manifest strips it (`tools:node="remove"`), so the OS blocks the upload and the transport logs and carries on. Its queue database and files are wiped by Delete all. The photo stays on the phone that took it; the other phone gets only its SHA-256 (signed by both) and the labels (shown, not signed). Attaching or removing a photo clears any Yes given so far, like a Fix.
+- Delete all wipes deals, contacts, enrollment, photos, reminders, settings and the Keystore key pair, then closes the app so no in-memory state survives. Model packs stay: they hold no personal data and are large to get again.
+- The release APK is arm64 only. On an x86_64 emulator it runs under ARM translation, and onnxruntime crashes there while loading a model (enrollment, SIGSEGV in `model-speaker`; v0.2.0 does the same). The x86_64 debug build loads the same models natively. Real arm64 phones run the release natively.
+- Thumbs-up gesture (stretch) is not done.
 
