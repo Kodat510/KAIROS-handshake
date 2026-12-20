@@ -22,7 +22,7 @@ android {
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         applicationId = "com.kairos.handshake"
-        // Android 11+: haptic compositions; platform rules in CLAUDE.md section 14.
+        // Android 11+: haptic compositions.
         minSdk = 30
         targetSdk = 37
         versionCode = 6

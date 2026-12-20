@@ -7,7 +7,7 @@ import com.kairos.handshake.listen.PeerSpeech
 data class Member(val id: String, val name: String)
 
 /**
- * Who a promise is for (CLAUDE.md section 7, "Who is the receiver"). The speaker is always the owner.
+ * Who a promise is for. The speaker is always the owner.
  * 1. a roster name said in the sentence;
  * 2. the member whose owner-matched SPEAKING ended most recently before the sentence, within 20 s;
  * 3. otherwise null: the card asks "To whom?" and nothing is sent until the owner picks.

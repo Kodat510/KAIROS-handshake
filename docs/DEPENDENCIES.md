@@ -17,7 +17,7 @@ M0 only uses the "Build and core" group. The rest are added in the milestone nam
 | KSP (for Room) | `com.google.devtools.ksp` 2.3.16 (KSP 2.3+ is not tied to a Kotlin version) | https://developer.android.com/build/migrate-to-ksp |
 | compileSdk | 37.2, set with `compileSdk { version = release(37) { minorApiLevel = 2 } }`. Compose 1.13 (BOM 2026.12.00) needs 37.1 or newer | SDK manager `repository2-3.xml`, Gradle error from Compose AAR metadata |
 | targetSdk | 37 (latest stable; 38 is still beta; AGP 9.5 supports up to 37) | same |
-| minSdk | 30 (Android 11) | CLAUDE.md section 4; minimum SDK of every dependency checked below |
+| minSdk | 30 (Android 11) | Minimum SDK of every dependency checked below |
 
 ### Minimum SDK check (Dec 19, 2026)
 

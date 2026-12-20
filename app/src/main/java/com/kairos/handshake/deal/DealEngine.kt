@@ -79,7 +79,7 @@ interface DealPort {
 }
 
 /**
- * The deal protocol between exactly two phones (CLAUDE.md section 7):
+ * The deal protocol between exactly two phones:
  * DRAFT, then FIX from either side (which clears both Yes signatures), then TAP yes with a signature over
  * the canonical bytes from both. A phone saves the deal only when it holds its own signature and a peer
  * signature that verifies against the peer's roster key; then it sends ACK. DONE is the receiver's

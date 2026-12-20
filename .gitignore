@@ -22,7 +22,6 @@ build/
 *.aab
 
 # Local tool config
-.claude/settings.local.json
 opencode.json
 
 # IDE
